@@ -163,6 +163,7 @@ def _loadGlobalPluginModule():
 	telegramModule.CONFIG_SPEC = {"replyReading": "the spec"}
 	for name in _PLAIN_COMMANDS:
 		setattr(telegramModule, name, lambda name=name: telegramModule.calls.append(name))
+	telegramModule.showVersions = lambda name, version: telegramModule.calls.append((name, version))
 	telegramModule.silenced = False
 	telegramModule.silencesFocus = lambda obj, entered=False: telegramModule.silenced
 	telegramModule.listNameOmitted = False
@@ -181,7 +182,7 @@ def _loadGlobalPluginModule():
 
 	codeAddon = types.SimpleNamespace(
 		loadModule=lambda name: telegramModule,
-		manifest={"summary": ADDON_SUMMARY},
+		manifest={"summary": ADDON_SUMMARY, "version": "0.1.5"},
 	)
 	addonHandler = types.ModuleType("addonHandler")
 	addonHandler.initTranslation = lambda: None
@@ -498,6 +499,17 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 				self.module._testApi.foregroundObject = _FakeObject("notepad")
 				command(outside)
 				self.assertEqual((calls, outside.sent), ([], 1))
+
+	def test_version_information_is_shown_only_in_telegram(self):
+		plugin = self.module.GlobalPlugin()
+		calls = self.module._testTelegramModule.calls
+		self.assertEqual(plugin.script_showVersions.gestures, ["kb:NVDA+alt+v"])
+		inside, outside = _FakeGesture(), _FakeGesture()
+		plugin.script_showVersions(inside)
+		self.assertEqual((calls.pop(), inside.sent), ((ADDON_SUMMARY, "0.1.5"), 0))
+		self.module._testApi.foregroundObject = _FakeObject("notepad")
+		plugin.script_showVersions(outside)
+		self.assertEqual((calls, outside.sent), ([], 1))
 
 	def test_enter_and_backspace_are_claimed_only_on_a_message(self):
 		plugin = self.module.GlobalPlugin()

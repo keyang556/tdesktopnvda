@@ -20,6 +20,7 @@ Telegram Desktop Accessibility is an NVDA add-on for Telegram Desktop on Windows
 * `Alt+S` switches the playback speed of a voice message and reports the new speed, and `Alt+E` closes the audio player. Focus stays where it is.
 * The reading adjustments of UnigramPlus for messages and the chat list are available, each with its own setting. Those that leave something out of the chat list are off by default.
 * `Alt+Y`, `Alt+N`, `Alt+A` and `Alt+V` answer a call, decline or end it, mute or unmute the microphone, and turn the camera on or off. Each of them reports the action in Telegram's own wording, so it follows Telegram's display language.
+* `NVDA+Alt+V` opens a read-only window with the versions of Telegram Desktop and this add-on, and whether Telegram's screen reader mode is enabled, as in UnigramPlus. `Escape` closes it.
 * Every command is listed in NVDA's Input Gestures dialog under "Telegram Desktop Accessibility", so any default shortcut can be reassigned or removed. Outside Telegram the assigned keystroke reaches the application unchanged.
 * Structural main-menu controls such as Profile and Accounts, unnamed composer controls, and the top-bar suggestion receive useful accessible labels. A real name supplied by Telegram is always preserved.
 * A foreground-aware fallback keeps the shortcuts and labels available when UnigramPlus or another installed add-on claims Telegram's shared app-module slot. It does not bind the shortcuts outside Telegram.
@@ -56,6 +57,8 @@ The same category has these settings:
 If `Alt+1` cannot find a chat list or the list is empty, NVDA reports that condition. If `Alt+M` is unavailable on the current Telegram screen, NVDA reports that the main menu is not available. The call commands report that there is no incoming call, or that you are not in a call, when the matching control is not on screen. A call runs in a window of its own, so the call commands also work while the main Telegram window is in front.
 
 The other navigation and player commands also report when there is nothing to move to or nothing is playing, and `Enter` and `Backspace` report when the message cannot be replied to or edited. `Alt+4` needs the folders to be shown in the side bar.
+
+`NVDA+Alt+V` reports the screen reader mode of Telegram itself. Telegram turns it on when it detects a screen reader, and shows a bar at the top of its window while it is on. If the window says "disabled" although NVDA is running, the mode was probably disabled in Telegram: open Telegram's Settings > Advanced and turn off "Disable screen reader mode" under "Screen reader". Telegram shows that option only while the mode is disabled. "Unknown" means that Telegram's main window could not be read, for example because it is minimized to the system tray.
 
 To use different keys, open NVDA menu > Preferences > Input Gestures, expand the "Telegram Desktop Accessibility" category, and add or remove a gesture for any command.
 
@@ -153,6 +156,7 @@ To use different keys, open NVDA menu > Preferences > Input Gestures, expand the
 | Shortcut | Provided by | Function |
 |---|---|---|
 | **Alt+M** | Add-on | Open the main menu |
+| **NVDA+Alt+V** | Add-on | Open the versions of Telegram Desktop and the add-on, and the state of Telegram's screen reader mode, in a read-only window |
 | **Ctrl+W / Alt+F4** | Telegram Desktop | Minimize to the system tray |
 | **Ctrl+Q** | Telegram Desktop | Quit Telegram |
 | **Ctrl+L** | Telegram Desktop | Lock Telegram |
@@ -194,6 +198,8 @@ Telegram's call panel builds every control as a `Ui::CallButton`, laid out as sc
 Telegram gives each part of a message a cell of its own, such as the sender, the message replied to, the text and the time. Since Telegram Desktop 7.5.4 every cell carries a fixed identifier, exposed as its UIA AutomationId, and holds the text of its part as its name. The add-on finds a reply by its `reply` cell alone, so replies are recognised in every display language, and a colon in a message, a sender's name or a forward source is never taken for a reply. Telegram words that cell as "In reply to {name}: {text}" and has no separate cell for the name, so the name is taken to end at the first colon: a name that has a colon itself is cut there, with the rest of it read as part of the original message. Where a translation has no colon, reading like Unigram keeps Telegram's reading. When reading like LINE MR, the original message goes before the line that opens with the text of the `delivery` cell. For `Left Arrow`, the add-on knows Telegram's translations of that wording and leaves out all but the name and the text. In a language whose wording it does not know, it reads the whole cell. Either way, no part of the original message is lost.
 
 The reading adjustments use the same identifiers, in messages and in the chat list, so nothing is guessed from the order or wording of the parts. Only "Seen" shares its cell with other states, but Telegram labels that cell "Seen" whatever the state is, so a message has been read when the text of the cell equals its label. The add-on learns the word this way for the chat list, which has no such label; until a read message has been met, it recognises the word there by Telegram's translations. The navigation and player commands find their target by the class path in its AutomationId. `Enter` and `Backspace` open the message's context menu and choose Reply or Edit by the words of the command, because the menu has no identifiers. "Reply" is learned from the label of the `reply` cell, with Telegram's translations for when that is not enough; "Edit" appears in no label, so only its translations can find it.
+
+Telegram exposes no property for its screen reader mode, but keeps a bar at the top of each main window for exactly as long as the mode is active. The bar has no accessible name, so `NVDA+Alt+V` looks for its class directly inside the window, and no translated text is involved. Hidden widgets are not in the UIA tree, so a readable window without the bar means that the mode is disabled. The Telegram version comes from the program file.
 
 A global plug-in owns every command and resolves this add-on's app module by its qualified owner, avoiding the shared `appModules/telegram.py` lookup when another add-on wins it. Defining the commands once, in a plug-in that is always running, is what keeps a single reassignable entry per command in NVDA's Input Gestures dialog; each command checks the foreground itself and passes its gesture on when Telegram is not in front.
 
