@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Move focus to chat list"
+msgstr "Перенести фокус в список чатів"
+
+msgid "Chat list not found"
+msgstr "Списку з чатами не знайдено"
+
+msgid "Chat list is empty"
+msgstr "Список чатів порожній"
+
+msgid "Answer the incoming call"
+msgstr "Відповісти на дзвінок"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Натиснути кнопку \"Увімкнути/вимкнути мікрофон\""
+
+msgid "Turn the camera on or off during a call"
+msgstr "Натиснути кнопку \"Увімкнути/вимкнути камеру\""
+
+msgid "Read the original message of the current reply"
+msgstr "Озвучити те повідомлення, у відповідь на яке було надіслано поточне повідомлення"
+
+msgid "Go to messages"
+msgstr "Перейти до повідомлень"
+
+msgid "Move focus to list of chat folders"
+msgstr "Перенести фокус до списку папок чатів"
+
+msgid "Chat folder list not found"
+msgstr "Список папок чатів не знайдено"
+
+msgid "Go to message input field"
+msgstr "Перейти до поля введення повідомлень"
+
+msgid "Message input field not found"
+msgstr "Поле введення повідомлення не знайдено"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Пришвидшити/уповільнити швидкість відтворення голосового повідомлення"
+
+msgid "Nothing is playing right now"
+msgstr "Зараз нічого не відтворюється"
+
+msgid "Close audio player"
+msgstr "Закрити аудіопрогравач"
+
+msgid "The audio player has been closed"
+msgstr "Аудіопрогравач було закрито"
+
+msgid "Reply to message"
+msgstr "Відповісти на повідомлення"
+
+msgid "Edit message"
+msgstr "Редагувати повідомлення"
+
+msgid "You"
+msgstr "Ви"
+
+msgid "Say the sender's name in:"
+msgstr "Повідомляти ім'я відправника в:"
+
+msgid "In all messages"
+msgstr "У всіх повідомленнях"
+
+msgid "Only in sent messages"
+msgstr "Лише в надісланих повідомленнях"
+
+msgid "Only in received messages"
+msgstr "Лише в отриманих повідомленнях"
+
+msgid "Do not say at all"
+msgstr "Не повідомляти взагалі"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Озвучувати тип чату в списку чатів:"
+
+msgid "Before chat name"
+msgstr "Перед назвою чату"
+
+msgid "After chat name"
+msgstr "Після назви чату"
+
+msgid "Do not speak chat type"
+msgstr "Не озвучувати тип чату"

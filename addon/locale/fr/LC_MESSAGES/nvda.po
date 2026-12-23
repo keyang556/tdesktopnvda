@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Move focus to chat list"
+msgstr "Déplacer le focus vers la liste des échanges"
+
+msgid "Chat list not found"
+msgstr "Liste des échanges non trouvée"
+
+msgid "Chat list is empty"
+msgstr "La liste des échanges est vide"
+
+msgid "Answer the incoming call"
+msgstr "Accepter l'appel"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Activer le bouton \"activer/désactiver le micro\""
+
+msgid "Turn the camera on or off during a call"
+msgstr "Activer le bouton \"activer/désactiver la caméra"
+
+msgid "Read the original message of the current reply"
+msgstr "Annoncer le message d'origine, celui auquel on a répondu"
+
+msgid "Go to messages"
+msgstr "Aller aux messages"
+
+msgid "Move focus to list of chat folders"
+msgstr "Déplace le focus à la liste des dossiers des échanges"
+
+msgid "Chat folder list not found"
+msgstr "Dossier d'échanges non trouvé"
+
+msgid "Go to message input field"
+msgstr "Aller au champ de saisie du message"
+
+msgid "Message input field not found"
+msgstr "Champ de saisie du message introuvable"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Accélérer et ralentir la vistesse de lecture"
+
+msgid "Nothing is playing right now"
+msgstr "Rien n'est en cours de lecture actuellement"
+
+msgid "Close audio player"
+msgstr "Fermer le lecteur audio"
+
+msgid "The audio player has been closed"
+msgstr "Le lecteur audio a été fermé"
+
+msgid "Reply to message"
+msgstr "Répondre au message"
+
+msgid "Edit message"
+msgstr "Éditer le message"
+
+msgid "You"
+msgstr "Vous"
+
+msgid "Say the sender's name in:"
+msgstr "Annoncer le nom de l'expéditeur dans:"
+
+msgid "In all messages"
+msgstr "Dans tous les messages"
+
+msgid "Only in sent messages"
+msgstr "Seulement dans les messages envoyés"
+
+msgid "Only in received messages"
+msgstr "Seulement dans les messages reçus"
+
+msgid "Do not say at all"
+msgstr "Ne rien annoncer du tout"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Annoncer le type d'échange dans la liste des échanges"
+
+msgid "Before chat name"
+msgstr "Avant le nom de l'échange"
+
+msgid "After chat name"
+msgstr "Après le nom de l'échange"
+
+msgid "Do not speak chat type"
+msgstr "Ne pas énoncer le type d'échange"

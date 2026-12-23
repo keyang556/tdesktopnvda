@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import os
 import re
+import time
+from collections.abc import Callable, Iterable
 from typing import Any, NamedTuple, cast
 
 import addonHandler
@@ -17,10 +19,13 @@ import appModuleHandler
 from comInterfaces.UIAutomationClient import IUIAutomationInvokePattern, tagPOINT
 import config
 import controlTypes
+import core
+from keyboardHandler import KeyboardInputGesture
 from logHandler import log
 from NVDAObjects.UIA import UIA
 import ui
 import UIAHandler
+import winUser
 
 
 # Qualified loading from the companion global plug-in can execute this module
@@ -92,17 +97,266 @@ REPLY_READING_TELEGRAM = "telegram"
 REPLY_READING_UNIGRAM = "unigram"
 #: Like LINE MR: who is answered, then the reply, then the original message.
 REPLY_READING_LINE_MR = "lineMR"
+#: Whose names a message says. In a group, other people's names are always said.
+SENDER_NAMES = "senderNames"
+SENDER_NAMES_ALL = "all"
+SENDER_NAMES_SENT = "sent"
+SENDER_NAMES_RECEIVED = "received"
+SENDER_NAMES_NONE = "none"
+#: Say "You" in place of Telegram's "Me" as the sender of one's own messages.
+SAY_YOU = "sayYou"
+#: Leave "Seen" out of one's own messages. "Not seen" is always said.
+OMIT_SEEN = "omitSeen"
+#: Read the text of a message before the line that describes its media.
+TEXT_BEFORE_MEDIA = "textBeforeMedia"
+#: Leave "Received" and "Seen" out of the chat list.
+OMIT_CHAT_STATUS = "omitChatStatus"
+#: Where the chat list says the type of a chat, such as "Group".
+CHAT_TYPE_POSITION = "chatTypePosition"
+CHAT_TYPE_BEFORE_NAME = "beforeName"
+CHAT_TYPE_AFTER_NAME = "afterName"
+CHAT_TYPE_NOT_SAID = "none"
+#: Say that a chat in the chat list is muted.
+SAY_MUTED_CHATS = "sayMutedChats"
+#: Leave out the name of the chat list and of the message list when focus enters them.
+OMIT_LIST_NAMES = "omitListNames"
 CONFIG_SPEC = {
 	# How a reply is read on focus. Left Arrow reads the original message in any case.
 	REPLY_READING: (
 		f'option("{REPLY_READING_TELEGRAM}", "{REPLY_READING_UNIGRAM}", "{REPLY_READING_LINE_MR}",'
 		f' default="{REPLY_READING_UNIGRAM}")'
 	),
+	SENDER_NAMES: (
+		f'option("{SENDER_NAMES_ALL}", "{SENDER_NAMES_SENT}", "{SENDER_NAMES_RECEIVED}",'
+		f' "{SENDER_NAMES_NONE}", default="{SENDER_NAMES_ALL}")'
+	),
+	SAY_YOU: "boolean(default=True)",
+	OMIT_SEEN: "boolean(default=True)",
+	TEXT_BEFORE_MEDIA: "boolean(default=True)",
+	OMIT_CHAT_STATUS: "boolean(default=False)",
+	CHAT_TYPE_POSITION: (
+		f'option("{CHAT_TYPE_BEFORE_NAME}", "{CHAT_TYPE_AFTER_NAME}", "{CHAT_TYPE_NOT_SAID}",'
+		f' default="{CHAT_TYPE_BEFORE_NAME}")'
+	),
+	SAY_MUTED_CHATS: "boolean(default=True)",
+	OMIT_LIST_NAMES: "boolean(default=False)",
+}
+# The defaults again, for when the global plug-in has not registered the settings.
+_SETTING_DEFAULTS: dict[str, Any] = {
+	REPLY_READING: REPLY_READING_UNIGRAM,
+	SENDER_NAMES: SENDER_NAMES_ALL,
+	SAY_YOU: True,
+	OMIT_SEEN: True,
+	TEXT_BEFORE_MEDIA: True,
+	OMIT_CHAT_STATUS: False,
+	CHAT_TYPE_POSITION: CHAT_TYPE_BEFORE_NAME,
+	SAY_MUTED_CHATS: True,
+	OMIT_LIST_NAMES: False,
 }
 # Telegram gives each part of a message a cell of its own, and since 7.5.4 each
 # cell carries a fixed, untranslated AutomationId naming the part it holds.
 _REPLY_CELL_AUTOMATION_ID = "reply"
 _DELIVERY_CELL_AUTOMATION_ID = "delivery"
+_SEEN_CELL_AUTOMATION_ID = "seen"
+_SENDER_CELL_AUTOMATION_ID = "sender"
+_TEXT_CELL_AUTOMATION_ID = "message"
+_TYPE_CELL_AUTOMATION_ID = "type"
+_NAME_CELL_AUTOMATION_ID = "name"
+_MUTED_CELL_AUTOMATION_ID = "muted"
+# The cells Telegram joins with commas into the line that describes a file or a
+# photo, in its order. A file's line leaves out the spoiler, a photo's has it.
+_MEDIA_CELL_AUTOMATION_IDS = (
+	"media_type",
+	"spoiler",
+	"sticker_emoji",
+	"download",
+	"played",
+	"artist",
+	"title",
+	"filename",
+	"duration",
+	"dimensions",
+	"file_size",
+)
+# The cells of a chat that come before its last message, in the order in which
+# Telegram joins them with commas into the name of the chat's row.
+_CHAT_CELL_AUTOMATION_IDS = (
+	_TYPE_CELL_AUTOMATION_ID,
+	_NAME_CELL_AUTOMATION_ID,
+	"warning",
+	"premium",
+	"verified",
+	"activity",
+	_MUTED_CELL_AUTOMATION_ID,
+	"pinned",
+	"draft",
+	"unread",
+	"mention",
+)
+# One cell holds "Seen", "Not seen", "Sending" or "Failed", with nothing but the
+# words to tell them apart, and a menu command has only its words too. These are
+# Telegram's translations of lng_sr_message_seen, lng_context_reply_msg and
+# lng_context_edit_msg, from the same export as the reply wordings below.
+# ``_learnTelegramWords`` adds the first two in any other language.
+_SEEN_TEXTS = frozenset(
+	(
+		"Dibaca",
+		"Dilihat",
+		"Gesehen",
+		"Gezien",
+		"Görüldü",
+		"Izlasīta",
+		"Katsottu",
+		"Koʻrildi",
+		"Llegit",
+		"Läst",
+		"Nähtud",
+		"Olvasott",
+		"Oxunub",
+		"Perskaityta",
+		"Prebrano",
+		"Prečítané",
+		"Seen",
+		"Set",
+		"Sett",
+		"Viděno",
+		"Visto",
+		"Viđeno",
+		"Vu",
+		"Văzut",
+		"Wyświetlono",
+		"Đã xem",
+		"Αναγνώστηκε",
+		"Виђено",
+		"Көрілді",
+		"Прагледжана",
+		"Просмотрено",
+		"Прочетено",
+		"Прочитано",
+		"Կարդացված",
+		"נצפה",
+		"تمت مشاهدتها",
+		"دیده شده",
+		"देखा गया",
+		"पढिएको",
+		"อ่านแล้ว",
+		"წაკითხულია",
+		"已讀",
+		"已读",
+		"見ました",
+		"읽음",
+	),
+)
+_REPLY_COMMANDS = frozenset(
+	(
+		"Antwoorden",
+		"Antworten",
+		"Atbildēt",
+		"Atsakyti",
+		"Balas",
+		"Cavab ver",
+		"Javob yozish",
+		"Odgovori",
+		"Odpovedať",
+		"Odpovědět",
+		"Odpowiedz",
+		"Reply",
+		"Respon",
+		"Responder",
+		"Rispondi",
+		"Répondre",
+		"Răspunde",
+		"Svar",
+		"Svara",
+		"Trả lời",
+		"Vasta",
+		"Vastaa",
+		"Válasz",
+		"Yanıtla",
+		"Απάντηση",
+		"Адказаць",
+		"Відповісти",
+		"Жауап",
+		"Одговори",
+		"Ответить",
+		"Отговори",
+		"Պատասխանել",
+		"השב",
+		"رد",
+		"پاسخ",
+		"जवाफ दिनुहोस्",
+		"जवाब दें",
+		"ตอบกลับ",
+		"პასუხი",
+		"回复",
+		"回覆",
+		"返信",
+		"답장",
+	),
+)
+_EDIT_COMMANDS = frozenset(
+	(
+		"Bearbeiten",
+		"Düzenle",
+		"Edit",
+		"Edita",
+		"Editar",
+		"Editează",
+		"Edytuj",
+		"Modifica",
+		"Modifier",
+		"Muokkaa",
+		"Muuda",
+		"Redaguoti",
+		"Redaktə et",
+		"Rediger",
+		"Redigera",
+		"Rediģēt",
+		"Sunting",
+		"Szerkesztés",
+		"Sửa",
+		"Tahrirlash",
+		"Ubah",
+		"Upravit",
+		"Upraviť",
+		"Uredi",
+		"Wijzig",
+		"Επεξεργασία",
+		"Змінити",
+		"Изменить",
+		"Редактирай",
+		"Рэдагаваць",
+		"Уреди",
+		"Өңдеу",
+		"Խմբագրել",
+		"ערוך",
+		"تحرير",
+		"ویرایش",
+		"संपादित करें",
+		"सम्पादन गर्नुहोस्",
+		"แก้ไข",
+		"რედაქტირება",
+		"編輯",
+		"編集",
+		"编辑",
+		"수정",
+	),
+)
+# Telegram's own words for "Seen" and "Reply", as its messages showed them.
+_learnedSeenTexts: set[str] = set()
+_learnedReplyCommands: set[str] = set()
+# The message list of the last chat where someone other than the chat itself was
+# found to write. Telegram makes a new list for every chat it opens, so the list
+# tells a group from a person of the same name, which the window title cannot.
+_groupMessageList: Any | None = None
+_DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2066\u2067\u2068\u2069\u202a\u202b\u202c"))
+
+# How often, and how many times, to look for the context menu of a message.
+_MENU_POLL_MS = 50
+_MENU_POLLS = 30
+# NVDA gets the focus events of a pressed player button, and of the focus put
+# back after it, once the command is done. They are kept silent for this long.
+_QUIET_PRESS_SECONDS = 0.5
 # The reply cell reads "In reply to {name}: {text}". Telegram has no cell for the
 # name alone, so the colon after it marks where the quoted message begins.
 _REPLY_NAME_END = re.compile(r"[:\uff1a]")
@@ -319,7 +573,7 @@ def _cleanTelegramControlName(obj: object) -> None:
 	# filled, using the object's own class to avoid naming every menu ancestor.
 	if providerName:
 		# An NVDA overlay may have dropped the provider's useful cached name.
-		_setObjectName(obj, _spokenMessageName(obj, providerName))
+		_setObjectName(obj, _spokenRowName(obj, providerName))
 		return
 	menuName = _MAIN_MENU_CLASS_NAMES.get(_ownClassName(obj, automationClasses))
 	if menuName is not None:
@@ -1106,6 +1360,316 @@ def toggleCallCamera() -> None:
 		ui.message(_("Not in a call"))
 
 
+def _findByAutomationId(
+	controlTypeId: int,
+	matches: Callable[[tuple[str, ...]], bool],
+	*,
+	rightmost: bool = False,
+) -> Any | None:
+	"""Find a visible control of the foreground window by its AutomationId.
+
+	Telegram makes that identifier from the classes of the control and its
+	ancestors, so it is the same in every display language. The control type
+	keeps the number of identifiers to compare small.
+	"""
+	element = _uiaElement(_foregroundObject())
+	if element is None:
+		return None
+	try:
+		client: Any = _uiaHandler().clientObject
+		conditions = [
+			_propertyCondition(client, UIAHandler.UIA_ControlTypePropertyId, controlTypeId),
+			_propertyCondition(client, UIAHandler.UIA_IsOffscreenPropertyId, False),
+		]
+	except Exception:
+		return None
+	found = [
+		candidate
+		for candidate in _findAllElements(element, UIAHandler.TreeScope_Subtree, conditions)
+		if matches(_rawAutomationIdClassNames(candidate))
+	]
+	if rightmost:
+		found.sort(key=lambda candidate: _elementLeft(candidate) or 0.0, reverse=True)
+	return found[0] if found else None
+
+
+def _selectedChild(element: Any) -> Any | None:
+	try:
+		condition = _propertyCondition(
+			_uiaHandler().clientObject,
+			UIAHandler.UIA_SelectionItemIsSelectedPropertyId,
+			True,
+		)
+	except Exception:
+		return None
+	return _findFirstElement(element, UIAHandler.TreeScope_Children, [condition], useCache=False)
+
+
+def focusMessageList() -> None:
+	"""Move focus to the messages of the open chat, where Telegram last had it."""
+	messages = _findByAutomationId(
+		UIAHandler.UIA_ListControlTypeId,
+		lambda classes: bool(classes) and classes[-1] in _MESSAGE_LIST_CLASS_NAMES,
+	)
+	if messages is None or not _setElementFocus(messages):
+		# Translators: Reported when no chat is open in Telegram.
+		ui.message(_("Message list not found"))
+
+
+def focusChatFolders() -> None:
+	"""Move focus to the selected chat folder in Telegram's side bar."""
+	folders = _findByAutomationId(
+		UIAHandler.UIA_ListControlTypeId,
+		lambda classes: bool(classes) and classes[-1].endswith("::TabListLayout"),
+	)
+	# Telegram passes focus given to the list itself on to the selected folder.
+	target = (_selectedChild(folders) or folders) if folders is not None else None
+	if target is None or not _setElementFocus(target):
+		# Translators: Reported when Telegram does not show chat folders in a side bar.
+		ui.message(_("Chat folder list not found"))
+
+
+def _isMessageInput(classes: tuple[str, ...]) -> bool:
+	# The search fields and dialogs have an input field too, outside the chat views.
+	return classes[-2:] == ("Ui::InputField", "Ui::InputField::Inner") and any(
+		className == "HistoryWidget" or className.startswith("HistoryView::") for className in classes
+	)
+
+
+def focusMessageInput() -> None:
+	"""Move focus to the field where a message is written."""
+	field = _findByAutomationId(UIAHandler.UIA_EditControlTypeId, _isMessageInput)
+	if field is None or not _setElementFocus(field):
+		# Translators: Reported when the open Telegram chat has no field to write a message in.
+		ui.message(_("Message input field not found"))
+
+
+class _QuietPress(NamedTuple):
+	"""A player button pressed by a command, and the focus to put back after it."""
+
+	button: Any
+	focus: Any | None
+	until: float
+
+
+_quietPress: _QuietPress | None = None
+_menuCommand: object | None = None
+
+
+def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
+	"""Press a player button and report it, leaving focus where it was.
+
+	Telegram moves focus to a button it presses, so focus is put back at once,
+	and ``silencesFocus`` keeps both moves from being announced.
+	"""
+	global _quietPress
+	focus = _uiaElement(_focusObject())
+	_quietPress = _QuietPress(button, focus, time.monotonic() + _QUIET_PRESS_SECONDS)
+	if not _invokeElement(button):
+		_quietPress = None
+		# Translators: Reported when neither a voice message nor music is playing in Telegram.
+		ui.message(_("Nothing is playing right now"))
+		return
+	text = announcement()
+	if focus is not None:
+		_setElementFocus(focus)
+	if text:
+		ui.message(text)
+
+
+def silencesFocus(obj: object, *, entered: bool = False) -> bool:
+	"""Return whether a focus event comes from one of this add-on's own commands."""
+	if _menuCommand is not None and _safeRole(obj) in (
+		controlTypes.Role.MENUITEM,
+		controlTypes.Role.POPUPMENU,
+		controlTypes.Role.MENU,
+	):
+		# The context menu a command opened, which closes again at once.
+		return True
+	press = _quietPress
+	if press is None or time.monotonic() > press.until:
+		return False
+	if entered:
+		return True
+	element = _uiaElement(obj)
+	return _sameUIAElement(element, press.button) or _sameUIAElement(element, press.focus)
+
+
+def changePlaybackSpeed() -> None:
+	"""Switch the playback speed, and report it in Telegram's own wording."""
+	button = _findByAutomationId(
+		UIAHandler.UIA_ButtonControlTypeId,
+		lambda classes: classes[-1:] == ("Media::Player::SpeedButton",),
+	)
+	if button is None:
+		ui.message(_("Nothing is playing right now"))
+		return
+
+	def newSpeed() -> str:
+		name = _rawElementProperty(button, UIAHandler.UIA_NamePropertyId)
+		return name if isinstance(name, str) else ""
+
+	_pressKeepingFocus(button, newSpeed)
+
+
+def closePlayer() -> None:
+	"""Close the player of voice messages and music."""
+	# Play, previous and next are the player's own buttons too, on its left.
+	button = _findByAutomationId(
+		UIAHandler.UIA_ButtonControlTypeId,
+		lambda classes: classes[-2:] == ("Media::Player::Widget", "Ui::IconButton"),
+		rightmost=True,
+	)
+	if button is None:
+		ui.message(_("Nothing is playing right now"))
+		return
+	# Translators: Reported when a command closes Telegram's player of voice messages and music.
+	_pressKeepingFocus(button, lambda: _("The audio player has been closed"))
+
+
+def _normalizedCommand(text: str) -> str:
+	"""Return a menu command without direction marks, shortcut and case."""
+	return text.translate(_DIRECTION_MARKS).partition("\t")[0].strip().casefold()
+
+
+def _foregroundProcessID() -> int:
+	"""Return the process Windows has in the foreground now, or 0 between two windows.
+
+	NVDA's own foreground object can lag behind while the user switches windows.
+	"""
+	return winUser.getWindowThreadProcessID(winUser.getForegroundWindow())[0]
+
+
+def _openMenuItems(processID: int) -> tuple[Any, ...]:
+	"""Return the items of this process's open context menu, or nothing while it opens."""
+	focus = _focusObject()
+	menus: list[Any] = []
+	try:
+		client: Any = _uiaHandler().clientObject
+		menuCondition = _propertyCondition(
+			client,
+			UIAHandler.UIA_ControlTypePropertyId,
+			UIAHandler.UIA_MenuControlTypeId,
+		)
+		itemCondition = _propertyCondition(
+			client,
+			UIAHandler.UIA_ControlTypePropertyId,
+			UIAHandler.UIA_MenuItemControlTypeId,
+		)
+		if _safeRole(focus) == controlTypes.Role.MENUITEM and getattr(focus, "processID", None) == processID:
+			menus.append(_usableElement(client.RawViewWalker.GetParentElement(_uiaElement(focus))))
+		# The menu is a window of its own.
+		processCondition = _propertyCondition(
+			client,
+			UIAHandler.UIA_ProcessIdPropertyId,
+			processID,
+		)
+		menus.append(
+			_findFirstElement(
+				client.GetRootElement(),
+				UIAHandler.TreeScope_Children,
+				[processCondition, menuCondition],
+				useCache=False,
+			),
+		)
+	except Exception:
+		log.debugWarning("Telegram context menu could not be searched", exc_info=True)
+		return ()
+	for menu in menus:
+		if menu is not None:
+			items = _findAllElements(menu, UIAHandler.TreeScope_Subtree, [itemCondition])
+			if items:
+				return items
+	return ()
+
+
+def _runMenuCommand(names: Iterable[str], failure: str) -> None:
+	"""Choose a command from the context menu of the focused message.
+
+	The menu opens a moment later. If the user has left Telegram by then, the
+	command is dropped, so that nothing is pressed in another application.
+	"""
+	global _menuCommand
+	wanted = frozenset(_normalizedCommand(name) for name in names)
+	command = _menuCommand = object()
+	processID: int = cast(Any, _focusObject()).processID
+
+	def finish(succeeded: bool) -> None:
+		# The menu's last focus events can come after it closed.
+		core.callLater(_MENU_POLL_MS, release)
+		if not succeeded:
+			ui.message(failure)
+
+	def release() -> None:
+		global _menuCommand
+		if _menuCommand is command:
+			_menuCommand = None
+
+	def poll(remaining: int) -> None:
+		if _menuCommand is not command:
+			return
+		if _foregroundProcessID() not in (0, processID):
+			release()
+			return
+		items = _openMenuItems(processID)
+		if not items:
+			if remaining > 1:
+				core.callLater(_MENU_POLL_MS, poll, remaining - 1)
+			else:
+				finish(False)
+			return
+		for item in items:
+			name = _rawElementProperty(item, UIAHandler.UIA_NamePropertyId)
+			if isinstance(name, str) and _normalizedCommand(name) in wanted:
+				if _invokeElement(item):
+					finish(True)
+					return
+				break
+		if _foregroundProcessID() == processID:
+			KeyboardInputGesture.fromName("escape").send()
+		finish(False)
+
+	KeyboardInputGesture.fromName("applications").send()
+	core.callLater(_MENU_POLL_MS, poll, _MENU_POLLS)
+
+
+def replyToMessage() -> bool:
+	"""Reply to the focused message. Returns False when focus is not on one."""
+	if not isOnMessage():
+		return False
+	# Translators: Reported when the focused Telegram message cannot be replied to.
+	_runMenuCommand(_REPLY_COMMANDS | _learnedReplyCommands, _("Unable to reply to this message"))
+	return True
+
+
+def canEditMessage() -> bool:
+	"""Return whether Backspace edits the focused message.
+
+	While messages are selected, Telegram deletes them with Backspace.
+	"""
+	if not isOnMessage():
+		return False
+	focus = cast(Any, _focusObject())
+	if controlTypes.State.SELECTED in _safeStates(focus):
+		return False
+	try:
+		messages = _usableElement(
+			_uiaHandler().clientObject.RawViewWalker.GetParentElement(_uiaElement(focus))
+		)
+	except Exception:
+		return True
+	return messages is None or _selectedChild(messages) is None
+
+
+def editMessage() -> bool:
+	"""Edit the focused message. Returns False when Backspace is not this add-on's."""
+	if not canEditMessage():
+		return False
+	# Translators: Reported when the focused Telegram message cannot be edited.
+	_runMenuCommand(_EDIT_COMMANDS, _("Unable to edit this message"))
+	return True
+
+
 def isTelegramMessage(obj: object) -> bool:
 	"""Return True for a message row in Telegram's chat history."""
 	if _safeRole(obj) != controlTypes.Role.LISTITEM:
@@ -1137,30 +1701,76 @@ def _isMessageRow(obj: object) -> bool:
 	)
 
 
-def _replyReading() -> str:
+def _setting(key: str) -> Any:
 	try:
-		return config.conf[CONFIG_SECTION][REPLY_READING]
+		return config.conf[CONFIG_SECTION][key]
 	except Exception:
-		# The global plug-in registers the setting; without it, keep its default.
-		return REPLY_READING_UNIGRAM
+		# The global plug-in registers the settings; without it, keep the defaults.
+		return _SETTING_DEFAULTS[key]
 
 
-def _messageCellText(obj: object, automationId: str) -> str:
-	"""Return one part of a message from its cell, or "" when it has no such part."""
+def _isChatRow(obj: object) -> bool:
+	"""Return True for a row of the chat list, judged from the row alone."""
+	return _safeRole(obj) == controlTypes.Role.LISTITEM and _automationIdContainsClass(
+		obj,
+		_CHAT_LIST_CLASS_NAME,
+	)
+
+
+def _isNamedList(obj: object) -> bool:
+	"""Return True for the chat list or a message list itself."""
+	return _safeRole(obj) == controlTypes.Role.LIST and any(
+		_automationIdContainsClass(obj, className)
+		for className in (_CHAT_LIST_CLASS_NAME, *_MESSAGE_LIST_CLASS_NAMES)
+	)
+
+
+def _learnTelegramWords(identifier: str, text: str, label: str) -> None:
+	"""Learn "Seen" and "Reply" in Telegram's language from the label of a cell.
+
+	Telegram labels the read state "Seen" whatever it says, so a message that has
+	been read shows its label as its text. A reply is labelled "Reply".
+	"""
+	if identifier == _SEEN_CELL_AUTOMATION_ID and text == label:
+		_learnedSeenTexts.add(text)
+	elif identifier == _REPLY_CELL_AUTOMATION_ID and label:
+		_learnedReplyCommands.add(label)
+
+
+def _isSeenText(text: str) -> bool:
+	return text in _learnedSeenTexts or text in _SEEN_TEXTS
+
+
+def _rowCells(obj: object) -> dict[str, str]:
+	"""Return the parts of a message or chat by the identifier of their cells.
+
+	All of them come from one request, as this runs whenever focus moves to a row.
+	"""
 	element = _uiaElement(obj)
 	if element is None:
-		return ""
+		return {}
+	cells: dict[str, str] = {}
 	try:
-		condition = _propertyCondition(
-			_uiaHandler().clientObject,
-			UIAHandler.UIA_AutomationIdPropertyId,
-			automationId,
-		)
+		request = _uiaHandler().clientObject.CreateCacheRequest()
+		request.AddProperty(UIAHandler.UIA_NamePropertyId)
+		request.AddProperty(UIAHandler.UIA_AutomationIdPropertyId)
+		request.AddProperty(UIAHandler.UIA_FullDescriptionPropertyId)
+		request.TreeScope = UIAHandler.TreeScope_Children
+		# The cells are only read, so no live reference to them is needed.
+		request.AutomationElementMode = UIAHandler.AutomationElementMode_None
+		children = _usableElement(element.BuildUpdatedCache(request).GetCachedChildren())
+		for index in range(children.Length if children is not None else 0):
+			cell = children.GetElement(index)
+			identifier = cell.GetCachedPropertyValue(UIAHandler.UIA_AutomationIdPropertyId)
+			text = cell.GetCachedPropertyValue(UIAHandler.UIA_NamePropertyId)
+			if isinstance(identifier, str) and identifier and isinstance(text, str) and text:
+				cells.setdefault(identifier, text)
+				label = cell.GetCachedPropertyValue(UIAHandler.UIA_FullDescriptionPropertyId)
+				if isinstance(label, str):
+					_learnTelegramWords(identifier, text, label)
 	except Exception:
-		return ""
-	cell = _findFirstElement(element, UIAHandler.TreeScope_Children, [condition], useCache=False)
-	text = _rawElementProperty(cell, UIAHandler.UIA_NamePropertyId) if cell is not None else None
-	return text if isinstance(text, str) else ""
+		log.debugWarning("Telegram row cells could not be read", exc_info=True)
+	return cells
 
 
 def _splitReply(reply: str) -> tuple[str, str]:
@@ -1180,27 +1790,25 @@ def _originalMessage(original: str) -> str:
 	return _("Original message: {text}").format(text=original)
 
 
-def _beforeStatusLine(obj: object, name: str) -> int:
+def _beforeStatusLine(cells: dict[str, str], name: str) -> int:
 	"""Return where the line with a message's delivery state and time starts.
 
 	Only a line of reactions can follow it, so it is the last line that opens
 	with the delivery state. Without one, the end of the name is returned.
 	"""
-	delivery = _messageCellText(obj, _DELIVERY_CELL_AUTOMATION_ID)
+	delivery = cells.get(_DELIVERY_CELL_AUTOMATION_ID)
 	position = name.rfind(f"\n{delivery} ") if delivery else -1
 	return position if position >= 0 else len(name)
 
 
-def _spokenMessageName(obj: object, name: str) -> str:
+def _readReply(cells: dict[str, str], name: str) -> str:
 	"""Read a reply in the way chosen in the settings.
 
 	Telegram reads the whole original message before the reply itself.
 	"""
-	reading = _replyReading()
-	if reading == REPLY_READING_TELEGRAM or not _isMessageRow(obj):
-		return name
-	reply = _messageCellText(obj, _REPLY_CELL_AUTOMATION_ID)
-	if not reply:
+	reading = _setting(REPLY_READING)
+	reply = cells.get(_REPLY_CELL_AUTOMATION_ID)
+	if reading == REPLY_READING_TELEGRAM or not reply:
 		return name
 	answered, original = _splitReply(reply)
 	if reading == REPLY_READING_UNIGRAM and not answered:
@@ -1211,19 +1819,169 @@ def _spokenMessageName(obj: object, name: str) -> str:
 		return name
 	after = f"\n{after[:-1]}" if after else ""
 	if reading == REPLY_READING_LINE_MR and original:
-		position = _beforeStatusLine(obj, after)
+		position = _beforeStatusLine(cells, after)
 		after = f"{after[:position]}\n{_originalMessage(original)}{after[position:]}"
 	if answered:
 		before = f"{before}\n{answered}"
 	return f"{before}{after}"[1:]
 
 
-def canReportReplyQuote() -> bool:
-	"""Return whether Left Arrow belongs to this add-on rather than to NVDA.
+def _chatTitle() -> str:
+	"""Return the title of the foreground window, which names the open chat.
 
-	It does on every message, however the settings have replies read.
-	Everywhere but on a message, Left Arrow moves the caret or a selection,
-	and NVDA's own handling of it must stay in place.
+	Telegram titles its window "(3) {chat} \u2013 (12)", where either count may be
+	missing, or "{chat} @ {account} (12)" when several accounts are signed in.
+	Windows keeps the title, so Telegram is not asked for it.
+	"""
+	try:
+		title = winUser.getWindowText(cast(Any, _foregroundObject()).windowHandle) or ""
+	except Exception:
+		return ""
+	return re.sub(r"^\(\d+\) ", "", title.translate(_DIRECTION_MARKS).strip())
+
+
+def _titleNames(title: str, name: str) -> bool:
+	"""Return whether a window title is that of the chat with this name."""
+	name = name.translate(_DIRECTION_MARKS).strip()
+	return bool(name) and (title == name or title.startswith((f"{name} \u2013", f"{name} @ ")))
+
+
+def _messageListOf(message: object) -> Any | None:
+	try:
+		walker = _uiaHandler().clientObject.RawViewWalker
+		return _usableElement(walker.GetParentElement(_uiaElement(message)))
+	except Exception:
+		return None
+
+
+def _spokenSender(message: object, cells: dict[str, str], sender: str) -> str:
+	"""Return what to say for a message's sender, or "" for nothing."""
+	global _groupMessageList
+	names = _setting(SENDER_NAMES)
+	# Telegram gives a read state only to one's own messages.
+	if _SEEN_CELL_AUTOMATION_ID in cells:
+		if names not in (SENDER_NAMES_ALL, SENDER_NAMES_SENT):
+			return ""
+		# Translators: The sender of the user's own Telegram messages.
+		return _("You") if _setting(SAY_YOU) else sender
+	if names in (SENDER_NAMES_ALL, SENDER_NAMES_RECEIVED):
+		return sender
+	messageList = _messageListOf(message)
+	if not _titleNames(_chatTitle(), sender):
+		# Someone else writes here, so this is a group.
+		_groupMessageList = messageList
+		return sender
+	# The person or channel the chat is with, unless this is a group that has a
+	# member of the same name. Members of a group are always named.
+	return sender if _sameUIAElement(messageList, _groupMessageList) else ""
+
+
+def _readMessageOpening(message: object, cells: dict[str, str], name: str) -> str:
+	"""Read the read state and the sender, which open a message, as the settings say."""
+	opening: list[str] = []
+	seen = cells.get(_SEEN_CELL_AUTOMATION_ID)
+	if seen and name.startswith(f"{seen}\n"):
+		name = name[len(seen) + 1 :]
+		if not (_setting(OMIT_SEEN) and _isSeenText(seen)):
+			opening.append(seen)
+	sender = cells.get(_SENDER_CELL_AUTOMATION_ID)
+	if sender and name.startswith(f"{sender}\n"):
+		name = name[len(sender) + 1 :]
+		spoken = _spokenSender(message, cells, sender)
+		if spoken:
+			opening.append(spoken)
+	return "\n".join((*opening, name))
+
+
+def _readTextBeforeMedia(cells: dict[str, str], name: str) -> str:
+	"""Move the text of a message with a file or photo before the media's own line."""
+	text = cells.get(_TEXT_CELL_AUTOMATION_ID)
+	if not text or not _setting(TEXT_BEFORE_MEDIA):
+		return name
+	media = ", ".join(
+		cells[identifier]
+		for identifier in _MEDIA_CELL_AUTOMATION_IDS
+		if identifier in cells and not (identifier == "spoiler" and "download" in cells)
+	)
+	if not media:
+		return name
+	return f"\n{name}\n".replace(f"\n{media}\n{text}\n", f"\n{text}\n{media}\n", 1)[1:-1]
+
+
+def _withoutChatStatus(cells: dict[str, str], lastMessage: str) -> str:
+	"""Leave "Received" and "Seen" out of the part of a chat about its last message.
+
+	Telegram puts the state of one's own message before the text, and "Received"
+	after the text and its reactions. "Not seen", "Sending" and "Failed" stay.
+	"""
+	status = cells.get(_DELIVERY_CELL_AUTOMATION_ID)
+	if not status:
+		return lastMessage
+	text = cells.get(_TEXT_CELL_AUTOMATION_ID, "")
+	if text and lastMessage.startswith(f"{status}, {text}"):
+		return lastMessage[len(status) + 2 :] if _isSeenText(status) else lastMessage
+	sender = cells.get(_SENDER_CELL_AUTOMATION_ID)
+	received = f"{sender}: {text}" if sender and text else text
+	if not lastMessage.startswith(received):
+		return lastMessage
+	# Searched from the end, where only the time follows, so that a reaction or
+	# the text itself is never cut.
+	rest = f"{lastMessage[len(received) :]}, " if received else f", {lastMessage}, "
+	position = rest.rfind(f", {status}, ")
+	if position < 0:
+		return lastMessage
+	rest = rest[:position] + rest[position + len(status) + 2 :]
+	return f"{received}{rest[:-2]}" if received else rest[2:-2]
+
+
+def _readChat(obj: object, name: str) -> str:
+	"""Read a row of the chat list as the settings say."""
+	omitStatus = _setting(OMIT_CHAT_STATUS)
+	typePosition = _setting(CHAT_TYPE_POSITION)
+	sayMuted = _setting(SAY_MUTED_CHATS)
+	if not omitStatus and typePosition == CHAT_TYPE_BEFORE_NAME and sayMuted:
+		return name
+	cells = _rowCells(obj)
+	identifiers = [identifier for identifier in _CHAT_CELL_AUTOMATION_IDS if identifier in cells]
+	chat = ", ".join(cells[identifier] for identifier in identifiers)
+	# Topics and folders are worded differently, and are left as Telegram reads them.
+	if _NAME_CELL_AUTOMATION_ID not in cells or not f"{name}, ".startswith(f"{chat}, "):
+		return name
+	lastMessage = name[len(chat) + 2 :]
+	if _TYPE_CELL_AUTOMATION_ID in cells and typePosition != CHAT_TYPE_BEFORE_NAME:
+		identifiers.remove(_TYPE_CELL_AUTOMATION_ID)
+		if typePosition == CHAT_TYPE_AFTER_NAME:
+			identifiers.insert(1, _TYPE_CELL_AUTOMATION_ID)
+	if not sayMuted and _MUTED_CELL_AUTOMATION_ID in identifiers:
+		identifiers.remove(_MUTED_CELL_AUTOMATION_ID)
+	if omitStatus:
+		lastMessage = _withoutChatStatus(cells, lastMessage)
+	parts = [cells[identifier] for identifier in identifiers]
+	if lastMessage:
+		parts.append(lastMessage)
+	return ", ".join(parts)
+
+
+def _spokenRowName(obj: object, name: str) -> str:
+	"""Read a message or a chat as the settings say, and anything else as it is."""
+	if _isChatRow(obj):
+		return _readChat(obj, name)
+	if not _isMessageRow(obj):
+		return name
+	cells = _rowCells(obj)
+	return _readTextBeforeMedia(cells, _readMessageOpening(obj, cells, _readReply(cells, name)))
+
+
+def omitsListName(obj: object) -> bool:
+	"""Return whether focus entering this object should pass without its name."""
+	return bool(_setting(OMIT_LIST_NAMES)) and _isNamedList(obj)
+
+
+def isOnMessage() -> bool:
+	"""Return whether the commands for a message have one to act on.
+
+	Everywhere else, Left Arrow, Enter and Backspace belong to the caret, a
+	selection or a control, and NVDA's own handling of them must stay in place.
 	"""
 	focus = _focusObject()
 	return focus is not None and _isMessageRow(focus)
@@ -1235,9 +1993,9 @@ def reportReplyQuote() -> bool:
 	Returns False when focus is not on a message, so the caller can pass Left
 	Arrow on to Telegram.
 	"""
-	if not canReportReplyQuote():
+	if not isOnMessage():
 		return False
-	reply = _messageCellText(_focusObject(), _REPLY_CELL_AUTOMATION_ID)
+	reply = _rowCells(_focusObject()).get(_REPLY_CELL_AUTOMATION_ID)
 	if not reply:
 		# Translators: Reported when Left Arrow is pressed on a Telegram message that does not reply to another.
 		ui.message(_("Not a reply"))

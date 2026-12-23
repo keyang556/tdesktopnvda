@@ -12,6 +12,41 @@ MODULE_PATH = Path(__file__).resolve().parents[1] / "addon" / "globalPlugins" / 
 ADDON_SUMMARY = "Telegram Desktop Accessibility"
 
 
+_SETTINGS = {
+	"SENDER_NAMES": "senderNames",
+	"SENDER_NAMES_ALL": "all",
+	"SENDER_NAMES_SENT": "sent",
+	"SENDER_NAMES_RECEIVED": "received",
+	"SENDER_NAMES_NONE": "none",
+	"SAY_YOU": "sayYou",
+	"OMIT_SEEN": "omitSeen",
+	"TEXT_BEFORE_MEDIA": "textBeforeMedia",
+	"OMIT_CHAT_STATUS": "omitChatStatus",
+	"CHAT_TYPE_POSITION": "chatTypePosition",
+	"CHAT_TYPE_BEFORE_NAME": "beforeName",
+	"CHAT_TYPE_AFTER_NAME": "afterName",
+	"CHAT_TYPE_NOT_SAID": "none",
+	"SAY_MUTED_CHATS": "sayMutedChats",
+	"OMIT_LIST_NAMES": "omitListNames",
+}
+# The commands that act anywhere in Telegram, with their default gestures.
+_PLAIN_COMMANDS = {
+	"focusMessageList": "kb:alt+2",
+	"focusChatFolders": "kb:alt+4",
+	"focusMessageInput": "kb:alt+d",
+	"changePlaybackSpeed": "kb:alt+s",
+	"closePlayer": "kb:alt+e",
+}
+_CHECK_BOX_SETTINGS = (
+	"sayYou",
+	"omitSeen",
+	"textBeforeMedia",
+	"omitChatStatus",
+	"sayMutedChats",
+	"omitListNames",
+)
+
+
 class _FakeGlobalPlugin:
 	def getScript(self, gesture):
 		return self._fallbackScript
@@ -44,6 +79,18 @@ class _FakeChoice:
 		return self.selection
 
 
+class _FakeCheckBox:
+	def __init__(self, parent, label):
+		self.label = label
+		self.value = None
+
+	def SetValue(self, value):
+		self.value = value
+
+	def GetValue(self):
+		return self.value
+
+
 class _FakeSizerHelper:
 	def __init__(self, parent, sizer):
 		self.items = []
@@ -52,6 +99,10 @@ class _FakeSizerHelper:
 		control = controlClass(None, **kwargs)
 		self.items.append((label, control))
 		return control
+
+	def addItem(self, item):
+		self.items.append((item.label, item))
+		return item
 
 
 class _FakeObject:
@@ -107,10 +158,22 @@ def _loadGlobalPluginModule():
 	telegramModule.REPLY_READING_TELEGRAM = "telegram"
 	telegramModule.REPLY_READING_UNIGRAM = "unigram"
 	telegramModule.REPLY_READING_LINE_MR = "lineMR"
+	for name, value in _SETTINGS.items():
+		setattr(telegramModule, name, value)
 	telegramModule.CONFIG_SPEC = {"replyReading": "the spec"}
-	# Whether focus is on a message, so Left Arrow is the add-on's.
+	for name in _PLAIN_COMMANDS:
+		setattr(telegramModule, name, lambda name=name: telegramModule.calls.append(name))
+	telegramModule.silenced = False
+	telegramModule.silencesFocus = lambda obj, entered=False: telegramModule.silenced
+	telegramModule.listNameOmitted = False
+	telegramModule.omitsListName = lambda obj: telegramModule.listNameOmitted
+	telegramModule.editApplies = True
+	telegramModule.canEditMessage = lambda: telegramModule.replyQuoteApplies and telegramModule.editApplies
+	telegramModule.replyToMessage = lambda: telegramModule.replyQuoteApplies
+	telegramModule.editMessage = lambda: telegramModule.canEditMessage()
+	# Whether focus is on a message, so Left Arrow, Enter and Backspace are the add-on's.
 	telegramModule.replyQuoteApplies = True
-	telegramModule.canReportReplyQuote = lambda: telegramModule.replyQuoteApplies
+	telegramModule.isOnMessage = lambda: telegramModule.replyQuoteApplies
 	telegramModule.reportReplyQuote = lambda: (
 		telegramModule.calls.append("quote"),
 		telegramModule.replyQuoteApplies,
@@ -176,6 +239,7 @@ def _loadGlobalPluginModule():
 	wx = types.ModuleType("wx")
 	wx.Choice = _FakeChoice
 	wx.BoxSizer = object
+	wx.CheckBox = _FakeCheckBox
 
 	stubs = {
 		"addonHandler": addonHandler,
@@ -375,23 +439,111 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		plugin.terminate()
 		self.assertNotIn(self.module.TelegramSettingsPanel, categories)
 
-	def test_settings_panel_shows_and_saves_the_reply_setting(self):
+	def _fillSettings(self):
 		section = self.module._testConfig.conf["telegramDesktop"]
-		readings = ("telegram", "unigram", "lineMR")
-		for before, reading in enumerate(readings):
-			with self.subTest(reading=reading):
-				section["replyReading"] = reading
-				panel = self.module.TelegramSettingsPanel()
+		section.update(replyReading="unigram", senderNames="all", chatTypePosition="beforeName")
+		section.update({setting: index % 2 == 0 for index, setting in enumerate(_CHECK_BOX_SETTINGS)})
+		return section
 
-				panel.makeSettings(None)
-				self.assertEqual(len(panel.replyReadingChoice.choices), len(readings))
-				self.assertEqual(panel.replyReadingChoice.GetSelection(), before)
-				after = (before + 1) % len(readings)
-				panel.replyReadingChoice.SetSelection(after)
-				panel.onSave()
+	def test_settings_panel_shows_and_saves_every_choice(self):
+		section = self._fillSettings()
+		for setting, values in (
+			("replyReading", ("telegram", "unigram", "lineMR")),
+			("senderNames", ("all", "sent", "received", "none")),
+			("chatTypePosition", ("beforeName", "afterName", "none")),
+		):
+			for before, value in enumerate(values):
+				with self.subTest(setting=setting, value=value):
+					section[setting] = value
+					others = {key: other for key, other in section.items() if key != setting}
+					panel = self.module.TelegramSettingsPanel()
 
-				self.assertEqual(section["replyReading"], readings[after])
+					panel.makeSettings(None)
+					choice = panel._choices[setting][0]
+					self.assertEqual(len(choice.choices), len(values))
+					self.assertEqual(choice.GetSelection(), before)
+					after = (before + 1) % len(values)
+					choice.SetSelection(after)
+					panel.onSave()
+
+					self.assertEqual(section, {**others, setting: values[after]})
 		self.assertEqual(self.module.TelegramSettingsPanel.title, ADDON_SUMMARY)
+
+	def test_settings_panel_shows_and_saves_every_check_box(self):
+		section = self._fillSettings()
+		shown = {setting: section[setting] for setting in _CHECK_BOX_SETTINGS}
+		panel = self.module.TelegramSettingsPanel()
+
+		panel.makeSettings(None)
+		boxes = panel._checkBoxes
+		self.assertEqual({setting: box.GetValue() for setting, box in boxes.items()}, shown)
+		for box in boxes.values():
+			box.SetValue(not box.GetValue())
+		panel.onSave()
+
+		for setting, value in shown.items():
+			self.assertEqual(section[setting], not value)
+
+	def test_navigation_and_player_commands(self):
+		plugin = self.module.GlobalPlugin()
+		calls = self.module._testTelegramModule.calls
+		for name, key in _PLAIN_COMMANDS.items():
+			with self.subTest(name=name):
+				command = getattr(plugin, f"script_{name}")
+				self.assertEqual(command.gestures, [key])
+				self.module._testApi.foregroundObject = _FakeObject()
+				inside, outside = _FakeGesture(), _FakeGesture()
+				command(inside)
+				self.assertEqual((calls.pop(), inside.sent), (name, 0))
+				self.module._testApi.foregroundObject = _FakeObject("notepad")
+				command(outside)
+				self.assertEqual((calls, outside.sent), ([], 1))
+
+	def test_enter_and_backspace_are_claimed_only_on_a_message(self):
+		plugin = self.module.GlobalPlugin()
+		module = self.module._testTelegramModule
+		for command, key in (
+			(plugin.script_replyToMessage, "kb:enter"),
+			(plugin.script_editMessage, "kb:backspace"),
+		):
+			with self.subTest(key=key):
+				self.assertEqual(command.gestures, [key])
+				plugin._fallbackScript = command
+				for applies, claimed in ((True, command), (False, None)):
+					module.replyQuoteApplies = applies
+					self.assertEqual(plugin.getScript(_FakeGesture()), claimed)
+					gesture = _FakeGesture()
+					command(gesture)
+					self.assertEqual(gesture.sent, int(not applies))
+
+	def test_backspace_is_left_to_telegram_while_messages_are_selected(self):
+		plugin = self.module.GlobalPlugin()
+		plugin._fallbackScript = plugin.script_editMessage
+		self.module._testTelegramModule.editApplies = False
+
+		self.assertIsNone(plugin.getScript(_FakeGesture()))
+
+	def test_focus_moved_by_a_command_is_not_announced(self):
+		plugin = self.module.GlobalPlugin()
+		announced = []
+		self.module._testTelegramModule.silenced = True
+
+		plugin.event_gainFocus(_FakeObject(), lambda: announced.append("gain"))
+		plugin.event_focusEntered(_FakeObject(), lambda: announced.append("entered"))
+		self.assertEqual(announced, [])
+
+		plugin.event_gainFocus(_FakeObject("notepad"), lambda: announced.append("notepad"))
+		self.assertEqual(announced, ["notepad"])
+
+	def test_an_omitted_list_name_silences_only_entering_the_list(self):
+		plugin = self.module.GlobalPlugin()
+		announced = []
+		self.module._testTelegramModule.listNameOmitted = True
+
+		plugin.event_focusEntered(_FakeObject(), lambda: announced.append("entered"))
+		plugin.event_gainFocus(_FakeObject(), lambda: announced.append("gain"))
+
+		self.assertEqual(announced, ["gain"])
 
 	def test_commands_forward_to_this_addons_qualified_app_module(self):
 		plugin = self.module.GlobalPlugin()

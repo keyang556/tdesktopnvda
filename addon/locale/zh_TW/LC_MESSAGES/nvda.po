@@ -119,3 +119,93 @@ msgstr "類似 Unigram：只讀回覆內容"
 
 msgid "Like LINE MR: the reply, then the original message"
 msgstr "類似 LINE MR：先讀回覆內容，再讀原始訊息"
+
+msgid "Go to messages"
+msgstr "前往訊息"
+
+msgid "Message list not found"
+msgstr "找不到訊息清單"
+
+msgid "Move focus to list of chat folders"
+msgstr "將焦點移至聊天室資料夾清單"
+
+msgid "Chat folder list not found"
+msgstr "找不到聊天室資料夾清單"
+
+msgid "Go to message input field"
+msgstr "前往訊息輸入框"
+
+msgid "Message input field not found"
+msgstr "找不到訊息輸入框"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "提高或降低語音訊息的播放速度"
+
+msgid "Nothing is playing right now"
+msgstr "目前沒有正在播放的內容"
+
+msgid "Close audio player"
+msgstr "關閉音訊播放器"
+
+msgid "The audio player has been closed"
+msgstr "已關閉音訊播放器"
+
+msgid "Reply to message"
+msgstr "回覆訊息"
+
+msgid "Unable to reply to this message"
+msgstr "無法回覆這則訊息"
+
+msgid "Edit message"
+msgstr "編輯訊息"
+
+msgid "Unable to edit this message"
+msgstr "無法編輯這則訊息"
+
+msgid "You"
+msgstr "您"
+
+msgid "Say the sender's name in:"
+msgstr "讀出傳送者名稱："
+
+msgid "In all messages"
+msgstr "所有訊息"
+
+msgid "Only in sent messages"
+msgstr "僅限已傳送的訊息"
+
+msgid "Only in received messages"
+msgstr "僅限收到的訊息"
+
+msgid "Do not say at all"
+msgstr "完全不讀出"
+
+msgid "Say \"You\" instead of \"Me\" for your own messages"
+msgstr "自己的訊息以「您」取代「我」"
+
+msgid "Omit \"Seen\" from messages"
+msgstr "省略訊息中的「已讀」"
+
+msgid "Read the text of a message before its media details"
+msgstr "先讀訊息文字，再讀媒體資訊"
+
+msgid "Omit \"Received\" and \"Seen\" from the chat list"
+msgstr "省略聊天室清單中的「已接收」和「已讀」"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "聊天室清單中聊天室類型的朗讀位置："
+
+msgid "Before chat name"
+msgstr "在聊天室名稱之前"
+
+msgid "After chat name"
+msgstr "在聊天室名稱之後"
+
+msgid "Do not speak chat type"
+msgstr "不讀出聊天室類型"
+
+msgid "Announce muted chats in the chat list"
+msgstr "在聊天室清單中讀出已靜音的聊天室"
+
+msgid "Omit the names of the chat list and message list when entering them"
+msgstr "進入聊天室清單和訊息清單時省略清單名稱"
