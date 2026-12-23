@@ -2355,5 +2355,81 @@ class TelegramMenuCommandTests(unittest.TestCase):
 		self.assertEqual(self.sent, [])
 
 
+_WINDOW_BAR = "class Ui::SlideWrap<class Ui::`anonymous namespace'::Bar>"
+
+
+class VersionInformationTests(unittest.TestCase):
+	def setUp(self):
+		self.module = _loadTelegramModule()
+		self.shown = []
+		self.module._showTextWindow = lambda title, text: self.shown.append((title, text))
+
+	def _window(self, *bars, version="7.5.4.0", className="class MainWindow"):
+		body = _FakeUIA(className="class Ui::RpWidget", children=list(bars))
+		window = _FakeUIA(className=className, children=[body])
+		window.appModule = types.SimpleNamespace(appName="telegram", productVersion=version)
+		return window
+
+	def _bar(self, *children):
+		return _FakeUIA(className=_WINDOW_BAR, children=[_FakeUIA(children=list(children))])
+
+	def test_the_bar_tells_that_screen_reader_mode_is_active(self):
+		self.module._testApi.foregroundObject = self._window(self._bar())
+		self.assertIs(self.module.screenReaderModeActive(), True)
+
+	def test_a_window_without_the_bar_is_not_in_screen_reader_mode(self):
+		self.module._testApi.foregroundObject = self._window()
+		self.assertIs(self.module.screenReaderModeActive(), False)
+
+	def test_the_outdated_system_bar_is_not_the_screen_reader_bar(self):
+		outdated = self._bar(_FakeUIA(role=_Role.BUTTON, className="class Ui::IconButton"))
+		self.module._testApi.foregroundObject = self._window(outdated)
+		self.assertIs(self.module.screenReaderModeActive(), False)
+		self.module._testApi.foregroundObject = self._window(outdated, self._bar())
+		self.assertIs(self.module.screenReaderModeActive(), True)
+
+	def test_the_main_window_is_read_behind_another_telegram_window(self):
+		self.module._testApi.foregroundObject = self._window(className="class Calls::Window")
+		self.module._testApi.desktopObject.children = [self._window(self._bar())]
+		self.assertIs(self.module.screenReaderModeActive(), True)
+
+	def test_an_unreadable_window_is_not_reported_as_disabled(self):
+		window = self._window(self._bar())
+		window.failQuery = True
+		for foreground in (None, window, self._window(className="class Calls::Window")):
+			self.module._testApi.foregroundObject = foreground
+			self.assertIsNone(self.module.screenReaderModeActive())
+
+	def test_versions_and_mode_are_shown_in_one_window(self):
+		for bars, mode in (((self._bar(),), "enabled"), ((), "disabled")):
+			self.module._testApi.foregroundObject = self._window(*bars)
+			self.module.showVersions("The add-on", "0.1.5")
+			self.assertEqual(
+				self.shown.pop(),
+				(
+					"The add-on",
+					"Telegram Desktop version: 7.5.4.0.\nAdd-on version: 0.1.5.\n"
+					f"Telegram's screen reader mode: {mode}.",
+				),
+			)
+
+	def test_missing_information_is_shown_as_such(self):
+		self.module.showVersions("The add-on", "")
+		self.assertEqual(
+			self.shown[0][1],
+			"Telegram Desktop version: -.\nAdd-on version: -.\nTelegram's screen reader mode: unknown.",
+		)
+
+	def test_the_information_is_spoken_when_the_window_cannot_open(self):
+		def fail(title, text):
+			raise RuntimeError("no window")
+
+		self.module._showTextWindow = fail
+		self.module.log.exception = lambda *args, **kwargs: None
+		self.module._testApi.foregroundObject = self._window()
+		self.module.showVersions("The add-on", "0.1.5")
+		self.assertIn("Add-on version: 0.1.5.", self.module._testUi.messages[0])
+
+
 if __name__ == "__main__":
 	unittest.main()

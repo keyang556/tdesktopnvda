@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: telegramDesktop 0.1.4\n"
+"Project-Id-Version: telegramDesktop 0.1.5\n"
 "Report-Msgid-Bugs-To: nvda-translations@groups.io\n"
-"POT-Creation-Date: 2026-08-17 00:00+0800\n"
-"PO-Revision-Date: 2026-08-17 00:00+0800\n"
+"POT-Creation-Date: 2026-12-23 00:00+0800\n"
+"PO-Revision-Date: 2026-12-23 00:00+0800\n"
 "Last-Translator: Ken Chang <lindsay714322@gmail.com>\n"
 "Language-Team: Russian\n"
 "Language: ru\n"
@@ -24,8 +24,8 @@ msgstr ""
 "\n"
 "Добавляет Alt+1 для перемещения фокуса в список чатов, Alt+M для открытия главного меню Telegram, а также Alt+Y, Alt+N, Alt+A и Alt+V для ответа на звонок, его завершения, включения микрофона и включения камеры. Дополнение использует стабильные сведения о классах UIA Telegram и сохраняет исходные доступные имена Telegram."
 
-msgid "Added call commands that match UnigramPlus: Alt+Y answers an incoming call, Alt+N declines it or ends the call in progress, Alt+A mutes or unmutes the microphone, and Alt+V turns the camera on or off. Each command reports the action in Telegram's own wording. Updated all translations and manuals for version 0.1.4."
-msgstr "Добавлены команды звонка, совпадающие с UnigramPlus: Alt+Y отвечает на входящий звонок, Alt+N отклоняет его или завершает текущий звонок, Alt+A включает и выключает микрофон, Alt+V включает и выключает камеру. Каждая команда сообщает о действии словами самого Telegram. Все переводы и руководства обновлены до версии 0.1.4."
+msgid "Added NVDA+Alt+V, which opens the versions of Telegram Desktop and the add-on and the state of Telegram's screen reader mode in a read-only window, as in UnigramPlus. Added Ctrl+Enter to open the links in a message, Left Arrow to read the original message of a reply, Enter to reply and Backspace to edit, Alt+2, Alt+4 and Alt+D to move to the messages, the chat folders and the message input field, and Alt+S and Alt+E for the audio player. Added settings for how replies, messages and the chat list are read. The add-on no longer acts in Unigram. Updated all translations and manuals for version 0.1.5."
+msgstr "Добавлена команда NVDA+Alt+V, которая, как и в UnigramPlus, открывает окно только для чтения с версиями Telegram Desktop и дополнения и состоянием режима экранного диктора Telegram. Добавлены Ctrl+Enter для открытия ссылок в сообщении, стрелка влево для чтения исходного сообщения ответа, Enter для ответа и Backspace для редактирования, Alt+2, Alt+4 и Alt+D для перехода к сообщениям, папкам чатов и полю ввода сообщения, а также Alt+S и Alt+E для аудиоплеера. Добавлены настройки чтения ответов, сообщений и списка чатов. Дополнение больше не действует в Unigram. Все переводы и руководства обновлены для версии 0.1.5."
 
 msgid "Move focus to chat list"
 msgstr "Переместить фокус в список чатов"
@@ -209,3 +209,18 @@ msgstr "Сообщать в списке чатов о чатах без зву�
 
 msgid "Omit the names of the chat list and message list when entering them"
 msgstr "Не произносить названия списка чатов и списка сообщений при переходе в них"
+
+msgid "Open Telegram Desktop and add-on version information and the state of screen reader mode in a read-only window"
+msgstr "Открыть сведения о версиях Telegram Desktop и дополнения и состоянии режима экранного диктора в окне только для чтения"
+
+msgid "Telegram Desktop version: {telegramVersion}.\nAdd-on version: {addonVersion}.\nTelegram's screen reader mode: {screenReaderMode}."
+msgstr "Версия Telegram Desktop: {telegramVersion}.\nВерсия дополнения: {addonVersion}.\nРежим экранного диктора Telegram: {screenReaderMode}."
+
+msgid "enabled"
+msgstr "включён"
+
+msgid "disabled"
+msgstr "отключён"
+
+msgid "unknown"
+msgstr "не удалось определить"

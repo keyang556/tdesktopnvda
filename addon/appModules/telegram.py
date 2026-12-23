@@ -43,6 +43,10 @@ _DIALOGS_WIDGET_CLASS_NAME = "Dialogs::Widget"
 _ICON_BUTTON_CLASS_NAME = "Ui::IconButton"
 _MAIN_WINDOW_CLASS_NAME = "MainWindow"
 _SIDEBAR_BUTTON_CLASS_NAME = "Ui::SideBarButton"
+# The bar Telegram shows along the top of a main window for as long as its
+# screen reader mode is active, and the widget that directly holds it.
+_MAIN_WINDOW_BODY_CLASS_NAME = "Ui::RpWidget"
+_WINDOW_BAR_CLASS_NAME = "Ui::SlideWrap<class Ui::`anonymous namespace'::Bar>"
 _RTTI_CLASS_PREFIXES = ("class ", "struct ")
 _MAIN_MENU_CLASS_NAMES = {
 	"Window::MainMenu": _("Main menu"),
@@ -443,6 +447,7 @@ _COMMON_TLDS = frozenset(
 	""".split(),
 )
 _messageLinksDialog: Any | None = None
+_versionsWindow: Any | None = None
 
 
 def _safeStringAttribute(obj: object, attribute: str) -> str:
@@ -2169,3 +2174,119 @@ def showMessageLinks() -> bool:
 	else:
 		_showMessageLinksMenu(links)
 	return True
+
+
+def screenReaderModeActive() -> bool | None:
+	"""Return whether Telegram works in its screen reader mode, or None if unreadable.
+
+	Telegram has no property for the mode, but shows a bar in every main window
+	for exactly as long as the mode is active. The bar has no accessible name, so
+	it is found by its class. Qt leaves hidden widgets out of the UIA tree, so a
+	readable window without the bar means that the mode is off.
+	"""
+	for window in _telegramWindows():
+		element = _uiaElement(window)
+		if element is None or _rawNormalizedClassName(element) != _MAIN_WINDOW_CLASS_NAME:
+			continue
+		try:
+			client: Any = _uiaHandler().clientObject
+			bodyCondition = _rttiClassCondition(client, _MAIN_WINDOW_BODY_CLASS_NAME)
+			barCondition = _rttiClassCondition(client, _WINDOW_BAR_CLASS_NAME)
+			buttonCondition = _propertyCondition(
+				client,
+				UIAHandler.UIA_ControlTypePropertyId,
+				UIAHandler.UIA_ButtonControlTypeId,
+			)
+		except Exception:
+			return None
+		bodies = _findAllElements(element, UIAHandler.TreeScope_Children, [bodyCondition])
+		if not bodies:
+			continue
+		# Telegram's warning about an outdated system is a bar of the same class,
+		# but only that one has a button that UIA can see.
+		return any(
+			_findFirstElement(bar, UIAHandler.TreeScope_Subtree, [buttonCondition], useCache=False) is None
+			for body in bodies
+			for bar in _findAllElements(body, UIAHandler.TreeScope_Children, [barCondition])
+		)
+	return None
+
+
+def _telegramVersion() -> str:
+	try:
+		return str(_foregroundObject().appModule.productVersion or "").strip()
+	except Exception:
+		return ""
+
+
+def _showTextWindow(title: str, text: str) -> None:
+	"""Show text in a read-only window that Escape closes."""
+	global _versionsWindow
+	import gui
+	import wx
+
+	if _versionsWindow is not None:
+		_versionsWindow.Destroy()
+		_versionsWindow = None
+
+	gui.mainFrame.prePopup()
+	try:
+		window = wx.Frame(gui.mainFrame, title=title)
+		_versionsWindow = window
+		sizer = wx.BoxSizer(wx.VERTICAL)
+		output = wx.TextCtrl(window, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH)
+		sizer.Add(output, proportion=1, flag=wx.EXPAND)
+		window.SetSizer(sizer)
+
+		def onKeyDown(event: object) -> None:
+			if cast(Any, event).GetKeyCode() == wx.WXK_ESCAPE:
+				window.Close()
+			else:
+				cast(Any, event).Skip()
+
+		def onClose(event: object) -> None:
+			global _versionsWindow
+			if _versionsWindow is window:
+				_versionsWindow = None
+			window.Destroy()
+
+		output.Bind(wx.EVT_KEY_DOWN, onKeyDown)
+		window.Bind(wx.EVT_CLOSE, onClose)
+		output.SetValue(text)
+		output.SetInsertionPoint(0)
+		window.Maximize()
+		window.Show()
+		window.Raise()
+		output.SetFocus()
+	finally:
+		gui.mainFrame.postPopup()
+
+
+def showVersions(addonName: str, addonVersion: str) -> None:
+	"""Show the versions of Telegram and this add-on, and Telegram's screen reader mode."""
+	active = screenReaderModeActive()
+	if active is None:
+		# Translators: The state of Telegram's screen reader mode when it cannot be determined.
+		mode = _("unknown")
+	elif active:
+		# Translators: The state of Telegram's screen reader mode.
+		mode = _("enabled")
+	else:
+		# Translators: The state of Telegram's screen reader mode.
+		mode = _("disabled")
+	# Translators: Shown by the command for version information. Keep the text in
+	# braces unchanged; it is replaced with each version and with the mode's state.
+	text = _(
+		"Telegram Desktop version: {telegramVersion}.\n"
+		"Add-on version: {addonVersion}.\n"
+		"Telegram's screen reader mode: {screenReaderMode}."
+	).format(
+		telegramVersion=_telegramVersion() or "-",
+		addonVersion=addonVersion or "-",
+		screenReaderMode=mode,
+	)
+	try:
+		_showTextWindow(addonName, text)
+	except Exception:
+		log.exception("Telegram version window failed to open")
+		ui.message(text)

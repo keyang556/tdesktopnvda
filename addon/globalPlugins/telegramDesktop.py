@@ -386,6 +386,20 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		_telegramModule.openMainMenu()
 
 	@script(
+		# Translators: The description of a command to show version information.
+		description=_(
+			"Open Telegram Desktop and add-on version information and the state of screen reader mode"
+			" in a read-only window",
+		),
+		gesture="kb:NVDA+alt+v",
+	)
+	def script_showVersions(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground():
+			_passGestureToApplication(gesture)
+			return
+		_telegramModule.showVersions(ADDON_SUMMARY, str(_codeAddon.manifest["version"]))
+
+	@script(
 		# Translators: The description of a command to accept an incoming Telegram call.
 		description=_("Answer the incoming call"),
 		gesture="kb:alt+y",
