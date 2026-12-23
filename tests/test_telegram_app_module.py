@@ -1950,16 +1950,15 @@ class TelegramMessageReadingTests(_ReadingTestCase):
 	def test_a_member_with_the_name_of_the_group_is_named(self):
 		self._set(senderNames="none")
 		self.module._testApi.foregroundObject = types.SimpleNamespace(windowHandle=1)
-		self.module._testWinUser.title = "(3) Alice \u2013 (12)"
-		self._spokenName(self._received("Bob"))
-		self.module._testWinUser.title = "(2) Alice \u2013 (11)"
+		self.module._testWinUser.title = "Alice \u2013 (12)"
+		bob, alice = self._received("Bob"), self._received()
+		_FakeUIA(role=_Role.LIST, automationId=_CHAT_VIEW_LIST_ID, children=[bob, alice])
 
-		self.assertEqual(self._spokenName(self._received()), "Alice\nhi\nReceived at 2:55 PM")
-		self.assertEqual(self.module._groupTitles, {"Alice"})
+		self.assertEqual(self._spokenName(bob), "Bob\nhi\nReceived at 2:55 PM")
+		self.assertEqual(self._spokenName(alice), "Alice\nhi\nReceived at 2:55 PM")
 
-		# Other chats are not affected.
-		self.module._testWinUser.title = "Carol \u2013 (11)"
-		self.assertEqual(self._spokenName(self._received("Carol")), "hi\nReceived at 2:55 PM")
+		# A private chat with a person of that name has a message list of its own.
+		self.assertEqual(self._spokenName(self._received()), "hi\nReceived at 2:55 PM")
 
 	def test_the_open_chat_is_known_from_every_form_of_the_title(self):
 		self.module._testApi.foregroundObject = types.SimpleNamespace(windowHandle=1)

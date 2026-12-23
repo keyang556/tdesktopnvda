@@ -345,8 +345,10 @@ _EDIT_COMMANDS = frozenset(
 # Telegram's own words for "Seen" and "Reply", as its messages showed them.
 _learnedSeenTexts: set[str] = set()
 _learnedReplyCommands: set[str] = set()
-# The window titles of chats where someone other than the chat itself has written.
-_groupTitles: set[str] = set()
+# The message list of the last chat where someone other than the chat itself was
+# found to write. Telegram makes a new list for every chat it opens, so the list
+# tells a group from a person of the same name, which the window title cannot.
+_groupMessageList: Any | None = None
 _DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2066\u2067\u2068\u2069\u202a\u202b\u202c"))
 
 # How often, and how many times, to look for the context menu of a message.
@@ -1844,8 +1846,17 @@ def _titleNames(title: str, name: str) -> bool:
 	return bool(name) and (title == name or title.startswith((f"{name} \u2013", f"{name} @ ")))
 
 
-def _spokenSender(cells: dict[str, str], sender: str) -> str:
+def _messageListOf(message: object) -> Any | None:
+	try:
+		walker = _uiaHandler().clientObject.RawViewWalker
+		return _usableElement(walker.GetParentElement(_uiaElement(message)))
+	except Exception:
+		return None
+
+
+def _spokenSender(message: object, cells: dict[str, str], sender: str) -> str:
 	"""Return what to say for a message's sender, or "" for nothing."""
+	global _groupMessageList
 	names = _setting(SENDER_NAMES)
 	# Telegram gives a read state only to one's own messages.
 	if _SEEN_CELL_AUTOMATION_ID in cells:
@@ -1855,19 +1866,17 @@ def _spokenSender(cells: dict[str, str], sender: str) -> str:
 		return _("You") if _setting(SAY_YOU) else sender
 	if names in (SENDER_NAMES_ALL, SENDER_NAMES_RECEIVED):
 		return sender
-	title = _chatTitle()
-	if not _titleNames(title, sender):
-		if title:
-			# Someone else writes here, so this is a group. The unread count that
-			# ends the title changes, and is not part of what is remembered.
-			_groupTitles.add(re.sub(r"(?: \u2013)? \(\d+\)$", "", title))
+	messageList = _messageListOf(message)
+	if not _titleNames(_chatTitle(), sender):
+		# Someone else writes here, so this is a group.
+		_groupMessageList = messageList
 		return sender
 	# The person or channel the chat is with, unless this is a group that has a
 	# member of the same name. Members of a group are always named.
-	return sender if any(_titleNames(group, sender) for group in _groupTitles) else ""
+	return sender if _sameUIAElement(messageList, _groupMessageList) else ""
 
 
-def _readMessageOpening(cells: dict[str, str], name: str) -> str:
+def _readMessageOpening(message: object, cells: dict[str, str], name: str) -> str:
 	"""Read the read state and the sender, which open a message, as the settings say."""
 	opening: list[str] = []
 	seen = cells.get(_SEEN_CELL_AUTOMATION_ID)
@@ -1878,7 +1887,7 @@ def _readMessageOpening(cells: dict[str, str], name: str) -> str:
 	sender = cells.get(_SENDER_CELL_AUTOMATION_ID)
 	if sender and name.startswith(f"{sender}\n"):
 		name = name[len(sender) + 1 :]
-		spoken = _spokenSender(cells, sender)
+		spoken = _spokenSender(message, cells, sender)
 		if spoken:
 			opening.append(spoken)
 	return "\n".join((*opening, name))
@@ -1960,7 +1969,7 @@ def _spokenRowName(obj: object, name: str) -> str:
 	if not _isMessageRow(obj):
 		return name
 	cells = _rowCells(obj)
-	return _readTextBeforeMedia(cells, _readMessageOpening(cells, _readReply(cells, name)))
+	return _readTextBeforeMedia(cells, _readMessageOpening(obj, cells, _readReply(cells, name)))
 
 
 def omitsListName(obj: object) -> bool:
