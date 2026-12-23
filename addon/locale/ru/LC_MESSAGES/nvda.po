@@ -99,11 +99,23 @@ msgstr "Не удалось показать ссылки"
 msgid "No links in this message"
 msgstr "В этом сообщении нет ссылок"
 
-msgid "Read the quoted message of the current reply"
-msgstr "Прочитать цитируемое сообщение текущего ответа"
+msgid "Read the original message of the current reply"
+msgstr "Прочитать исходное сообщение, на которое отвечает текущее"
 
 msgid "Not a reply"
 msgstr "Это сообщение не является ответом"
 
-msgid "Read replies without the &quoted message (press Left Arrow to hear it)"
-msgstr "Читать ответы без &цитируемого сообщения (нажмите стрелку влево, чтобы его услышать)"
+msgid "Original message: {text}"
+msgstr "Исходное сообщение: {text}"
+
+msgid "Read &replies:"
+msgstr "&Чтение ответов:"
+
+msgid "Telegram's default (unchanged)"
+msgstr "Как в Telegram (без изменений)"
+
+msgid "Like Unigram: the reply only"
+msgstr "Как в Unigram: только ответ"
+
+msgid "Like LINE MR: the reply, then the original message"
+msgstr "Как в LINE MR: ответ, затем исходное сообщение"
