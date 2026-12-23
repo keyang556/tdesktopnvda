@@ -312,6 +312,9 @@ def _loadTelegramModule(*, injectTranslation=True):
 	winUser = types.ModuleType("winUser")
 	winUser.title = ""
 	winUser.getWindowText = lambda handle: winUser.title
+	winUser.foregroundProcessID = 1
+	winUser.getForegroundWindow = lambda: 1
+	winUser.getWindowThreadProcessID = lambda handle: (winUser.foregroundProcessID, 1)
 
 	controlTypes = types.ModuleType("controlTypes")
 	controlTypes.Role = _Role
@@ -1944,12 +1947,26 @@ class TelegramMessageReadingTests(_ReadingTestCase):
 				self.module._testWinUser.title = title
 				self.assertEqual(self._spokenName(self._received()), "Alice\nhi\nReceived at 2:55 PM")
 
+	def test_a_member_with_the_name_of_the_group_is_named(self):
+		self._set(senderNames="none")
+		self.module._testApi.foregroundObject = types.SimpleNamespace(windowHandle=1)
+		self.module._testWinUser.title = "(3) Alice \u2013 (12)"
+		self._spokenName(self._received("Bob"))
+		self.module._testWinUser.title = "(2) Alice \u2013 (11)"
+
+		self.assertEqual(self._spokenName(self._received()), "Alice\nhi\nReceived at 2:55 PM")
+		self.assertEqual(self.module._groupTitles, {"Alice"})
+
+		# Other chats are not affected.
+		self.module._testWinUser.title = "Carol \u2013 (11)"
+		self.assertEqual(self._spokenName(self._received("Carol")), "hi\nReceived at 2:55 PM")
+
 	def test_the_open_chat_is_known_from_every_form_of_the_title(self):
 		self.module._testApi.foregroundObject = types.SimpleNamespace(windowHandle=1)
 		for title in ("Alice", "(1) Alice", "Alice \u2013 (4)", "(1) Alice @ Me Two (4)"):
 			with self.subTest(title=title):
 				self.module._testWinUser.title = title
-				self.assertTrue(self.module._isOpenChat("Alice"))
+				self.assertTrue(self.module._titleNames(self.module._chatTitle(), "Alice"))
 
 	def _video(self):
 		return _describedMessageRow(
@@ -2058,6 +2075,17 @@ class TelegramChatReadingTests(_ReadingTestCase):
 		)
 
 		self.assertEqual(self._spokenName(row), "Alice, at 2:55 PM")
+
+	def test_ones_own_message_without_text_is_unchanged(self):
+		# Telegram joins the state of one's own message to its text, so without a
+		# text the name of the row has no state, though the cell is still there.
+		self._set(omitChatStatus=True)
+		for state in ("Seen", "Not seen", "Sending", "Failed"):
+			with self.subTest(state=state):
+				row = self._chat(
+					"Alice, at 2:55 PM", [("name", "Alice"), ("delivery", state), ("time", "2:55 PM")]
+				)
+				self.assertEqual(self._spokenName(row), "Alice, at 2:55 PM")
 
 	def test_the_type_goes_where_the_setting_puts_it(self):
 		for position, start in (("afterName", "Friends, old, Group, Muted"), ("none", "Friends, old, Muted")):
@@ -2276,6 +2304,32 @@ class TelegramMenuCommandTests(unittest.TestCase):
 		self.assertEqual([item.actionCount for item in items], [0, 0])
 		self.assertEqual(self.sent, ["applications", "escape"])
 		self.assertEqual(self.messages, ["Unable to edit this message"])
+
+	def test_the_command_is_dropped_when_the_user_leaves_telegram(self):
+		for names in (("Reply",), ("Pin",)):
+			with self.subTest(names=names):
+				self.sent.clear()
+				items = self._openMenu(*names)
+				foreignItem = self.module._testClient.root.children[0].children[0]
+				self.module._testWinUser.foregroundProcessID = 1
+				self.module._testApi.focusObject = _sentMessage()
+				self.module.replyToMessage()
+				self.module._testWinUser.foregroundProcessID = 2
+				self.module._testApi.focusObject = foreignItem
+				self._runTimers()
+
+				self.assertEqual([items[0].actionCount, foreignItem.actionCount], [0, 0])
+				self.assertEqual(self.sent, ["applications"])
+				self.assertIsNone(self.module._menuCommand)
+		self.assertEqual(self.messages, [])
+
+	def test_a_menu_is_awaited_between_two_foreground_windows(self):
+		items = self._openMenu("Reply")
+		self.module.replyToMessage()
+		self.module._testWinUser.foregroundProcessID = 0
+		self._runTimers()
+
+		self.assertEqual(items[0].actionCount, 1)
 
 	def test_a_menu_that_never_opens_is_reported(self):
 		self.module.replyToMessage()

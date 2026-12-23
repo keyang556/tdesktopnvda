@@ -345,6 +345,8 @@ _EDIT_COMMANDS = frozenset(
 # Telegram's own words for "Seen" and "Reply", as its messages showed them.
 _learnedSeenTexts: set[str] = set()
 _learnedReplyCommands: set[str] = set()
+# The window titles of chats where someone other than the chat itself has written.
+_groupTitles: set[str] = set()
 _DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2066\u2067\u2068\u2069\u202a\u202b\u202c"))
 
 # How often, and how many times, to look for the context menu of a message.
@@ -1528,8 +1530,16 @@ def _normalizedCommand(text: str) -> str:
 	return text.translate(_DIRECTION_MARKS).partition("\t")[0].strip().casefold()
 
 
-def _openMenuItems() -> tuple[Any, ...]:
-	"""Return the items of Telegram's open context menu, or nothing while it opens."""
+def _foregroundProcessID() -> int:
+	"""Return the process Windows has in the foreground now, or 0 between two windows.
+
+	NVDA's own foreground object can lag behind while the user switches windows.
+	"""
+	return winUser.getWindowThreadProcessID(winUser.getForegroundWindow())[0]
+
+
+def _openMenuItems(processID: int) -> tuple[Any, ...]:
+	"""Return the items of this process's open context menu, or nothing while it opens."""
 	focus = _focusObject()
 	menus: list[Any] = []
 	try:
@@ -1544,13 +1554,13 @@ def _openMenuItems() -> tuple[Any, ...]:
 			UIAHandler.UIA_ControlTypePropertyId,
 			UIAHandler.UIA_MenuItemControlTypeId,
 		)
-		if _safeRole(focus) == controlTypes.Role.MENUITEM:
+		if _safeRole(focus) == controlTypes.Role.MENUITEM and getattr(focus, "processID", None) == processID:
 			menus.append(_usableElement(client.RawViewWalker.GetParentElement(_uiaElement(focus))))
 		# The menu is a window of its own.
 		processCondition = _propertyCondition(
 			client,
 			UIAHandler.UIA_ProcessIdPropertyId,
-			cast(Any, _foregroundObject()).processID,
+			processID,
 		)
 		menus.append(
 			_findFirstElement(
@@ -1572,10 +1582,15 @@ def _openMenuItems() -> tuple[Any, ...]:
 
 
 def _runMenuCommand(names: Iterable[str], failure: str) -> None:
-	"""Choose a command from the context menu of the focused message."""
+	"""Choose a command from the context menu of the focused message.
+
+	The menu opens a moment later. If the user has left Telegram by then, the
+	command is dropped, so that nothing is pressed in another application.
+	"""
 	global _menuCommand
 	wanted = frozenset(_normalizedCommand(name) for name in names)
 	command = _menuCommand = object()
+	processID: int = cast(Any, _focusObject()).processID
 
 	def finish(succeeded: bool) -> None:
 		# The menu's last focus events can come after it closed.
@@ -1591,7 +1606,10 @@ def _runMenuCommand(names: Iterable[str], failure: str) -> None:
 	def poll(remaining: int) -> None:
 		if _menuCommand is not command:
 			return
-		items = _openMenuItems()
+		if _foregroundProcessID() not in (0, processID):
+			release()
+			return
+		items = _openMenuItems(processID)
 		if not items:
 			if remaining > 1:
 				core.callLater(_MENU_POLL_MS, poll, remaining - 1)
@@ -1605,7 +1623,8 @@ def _runMenuCommand(names: Iterable[str], failure: str) -> None:
 					finish(True)
 					return
 				break
-		KeyboardInputGesture.fromName("escape").send()
+		if _foregroundProcessID() == processID:
+			KeyboardInputGesture.fromName("escape").send()
 		finish(False)
 
 	KeyboardInputGesture.fromName("applications").send()
@@ -1805,8 +1824,8 @@ def _readReply(cells: dict[str, str], name: str) -> str:
 	return f"{before}{after}"[1:]
 
 
-def _isOpenChat(name: str) -> bool:
-	"""Return whether the foreground window shows the chat with this name.
+def _chatTitle() -> str:
+	"""Return the title of the foreground window, which names the open chat.
 
 	Telegram titles its window "(3) {chat} \u2013 (12)", where either count may be
 	missing, or "{chat} @ {account} (12)" when several accounts are signed in.
@@ -1815,8 +1834,12 @@ def _isOpenChat(name: str) -> bool:
 	try:
 		title = winUser.getWindowText(cast(Any, _foregroundObject()).windowHandle) or ""
 	except Exception:
-		return False
-	title = re.sub(r"^\(\d+\) ", "", title.translate(_DIRECTION_MARKS).strip())
+		return ""
+	return re.sub(r"^\(\d+\) ", "", title.translate(_DIRECTION_MARKS).strip())
+
+
+def _titleNames(title: str, name: str) -> bool:
+	"""Return whether a window title is that of the chat with this name."""
 	name = name.translate(_DIRECTION_MARKS).strip()
 	return bool(name) and (title == name or title.startswith((f"{name} \u2013", f"{name} @ ")))
 
@@ -1830,10 +1853,18 @@ def _spokenSender(cells: dict[str, str], sender: str) -> str:
 			return ""
 		# Translators: The sender of the user's own Telegram messages.
 		return _("You") if _setting(SAY_YOU) else sender
-	if names not in (SENDER_NAMES_ALL, SENDER_NAMES_RECEIVED) and _isOpenChat(sender):
-		# The person or channel the chat is with. Members of a group are always named.
-		return ""
-	return sender
+	if names in (SENDER_NAMES_ALL, SENDER_NAMES_RECEIVED):
+		return sender
+	title = _chatTitle()
+	if not _titleNames(title, sender):
+		if title:
+			# Someone else writes here, so this is a group. The unread count that
+			# ends the title changes, and is not part of what is remembered.
+			_groupTitles.add(re.sub(r"(?: \u2013)? \(\d+\)$", "", title))
+		return sender
+	# The person or channel the chat is with, unless this is a group that has a
+	# member of the same name. Members of a group are always named.
+	return sender if any(_titleNames(group, sender) for group in _groupTitles) else ""
 
 
 def _readMessageOpening(cells: dict[str, str], name: str) -> str:
