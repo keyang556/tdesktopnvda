@@ -13,14 +13,19 @@ MODULE_PATH = Path(__file__).resolve().parents[1] / "addon" / "appModules" / "te
 _BOUNDING_RECTANGLE = "boundingRectangle"
 _CLASS_NAME = "className"
 _AUTOMATION_ID = "automationId"
+_FULL_DESCRIPTION = 30159
 _CONTROL_TYPE = "controlType"
 _IS_OFFSCREEN = "isOffscreen"
 _IS_SELECTED = "isSelected"
 _NAME = "name"
+_PROCESS_ID = "processId"
 
 _BUTTON_CONTROL = "buttonControl"
 _LIST_CONTROL = "listControl"
 _LIST_ITEM_CONTROL = "listItemControl"
+_EDIT_CONTROL = "editControl"
+_MENU_CONTROL = "menuControl"
+_MENU_ITEM_CONTROL = "menuItemControl"
 
 _TREE_SCOPE_CHILDREN = 2
 _TREE_SCOPE_DESCENDANTS = 4
@@ -34,6 +39,10 @@ class _Role(Enum):
 	GROUPING = "grouping"
 	MENUBUTTON = "menuButton"
 	DROPDOWNBUTTON = "dropDownButton"
+	EDITABLETEXT = "editableText"
+	MENU = "menu"
+	MENUITEM = "menuItem"
+	POPUPMENU = "popupMenu"
 
 
 class _State(Enum):
@@ -97,6 +106,12 @@ class _FakeClient:
 	def CompareElements(self, left, right):
 		return left is right
 
+	def CreateCacheRequest(self):
+		return types.SimpleNamespace(properties=[], AddProperty=lambda propertyId: None)
+
+	def GetRootElement(self):
+		return self.root
+
 
 class _FakeInvokePattern:
 	def __init__(self, element):
@@ -132,6 +147,7 @@ class _FakeUIA:
 		role=None,
 		name="",
 		providerName=None,
+		description="",
 		className="",
 		automationId="",
 		states=None,
@@ -145,6 +161,7 @@ class _FakeUIA:
 		self.role = role
 		self.name = name
 		self.providerName = name if providerName is None else providerName
+		self.description = description
 		self.UIAClassName = className
 		self.UIAAutomationId = automationId
 		self.states = set(states or ())
@@ -160,6 +177,7 @@ class _FakeUIA:
 		self.focused = False
 		self.actionCount = 0
 		self.UIAElement = self
+		self.processID = 1
 
 	@property
 	def cachedName(self):
@@ -176,15 +194,20 @@ class _FakeUIA:
 			_Role.DROPDOWNBUTTON: _BUTTON_CONTROL,
 			_Role.LIST: _LIST_CONTROL,
 			_Role.LISTITEM: _LIST_ITEM_CONTROL,
+			_Role.EDITABLETEXT: _EDIT_CONTROL,
+			_Role.MENU: _MENU_CONTROL,
+			_Role.MENUITEM: _MENU_ITEM_CONTROL,
 		}
 		values = {
 			_BOUNDING_RECTANGLE: self.rectangle,
 			_CLASS_NAME: self.UIAClassName,
 			_AUTOMATION_ID: self.UIAAutomationId,
+			_FULL_DESCRIPTION: self.description,
 			_CONTROL_TYPE: controlTypes.get(self.role),
 			_IS_OFFSCREEN: self.isOffscreen,
 			_IS_SELECTED: _State.SELECTED in self.states,
 			_NAME: self.providerName,
+			_PROCESS_ID: self.processID,
 		}
 		return values.get(propertyId)
 
@@ -232,6 +255,19 @@ class _FakeUIA:
 			raise AssertionError(f"unexpected tree scope: {scope}")
 		return _FakeElementArray([node for node in nodes if condition.matches(node)])
 
+	def BuildUpdatedCache(self, cacheRequest):
+		if self.failQuery:
+			raise RuntimeError("provider query failed")
+		assert cacheRequest.TreeScope == _TREE_SCOPE_CHILDREN
+		return self
+
+	def GetCachedChildren(self):
+		# UIA gives a NULL array, not an empty one, when there are no children.
+		return _FakeElementArray(self.children) if self.children else _FakeNullElement()
+
+	def GetCachedPropertyValue(self, propertyId):
+		return self.propertyValue(propertyId)
+
 	def GetCurrentPropertyValue(self, propertyId):
 		return self.propertyValue(propertyId)
 
@@ -263,6 +299,20 @@ def _loadTelegramModule(*, injectTranslation=True):
 	appModuleHandler = types.ModuleType("appModuleHandler")
 	appModuleHandler.AppModule = object
 
+	core = types.ModuleType("core")
+	core.calls = []
+	core.callLater = lambda delay, function, *args: core.calls.append((function, args))
+
+	keyboardHandler = types.ModuleType("keyboardHandler")
+	keyboardHandler.sent = []
+	keyboardHandler.KeyboardInputGesture = types.SimpleNamespace(
+		fromName=lambda name: types.SimpleNamespace(send=lambda: keyboardHandler.sent.append(name)),
+	)
+
+	winUser = types.ModuleType("winUser")
+	winUser.title = ""
+	winUser.getWindowText = lambda handle: winUser.title
+
 	controlTypes = types.ModuleType("controlTypes")
 	controlTypes.Role = _Role
 	controlTypes.State = _State
@@ -285,6 +335,7 @@ def _loadTelegramModule(*, injectTranslation=True):
 	uiaHandler.UIA_BoundingRectanglePropertyId = _BOUNDING_RECTANGLE
 	uiaHandler.UIA_ClassNamePropertyId = _CLASS_NAME
 	uiaHandler.UIA_AutomationIdPropertyId = _AUTOMATION_ID
+	uiaHandler.UIA_FullDescriptionPropertyId = _FULL_DESCRIPTION
 	uiaHandler.UIA_ControlTypePropertyId = _CONTROL_TYPE
 	uiaHandler.UIA_IsOffscreenPropertyId = _IS_OFFSCREEN
 	uiaHandler.UIA_SelectionItemIsSelectedPropertyId = _IS_SELECTED
@@ -292,6 +343,11 @@ def _loadTelegramModule(*, injectTranslation=True):
 	uiaHandler.UIA_ButtonControlTypeId = _BUTTON_CONTROL
 	uiaHandler.UIA_ListControlTypeId = _LIST_CONTROL
 	uiaHandler.UIA_ListItemControlTypeId = _LIST_ITEM_CONTROL
+	uiaHandler.UIA_EditControlTypeId = _EDIT_CONTROL
+	uiaHandler.UIA_MenuControlTypeId = _MENU_CONTROL
+	uiaHandler.UIA_MenuItemControlTypeId = _MENU_ITEM_CONTROL
+	uiaHandler.UIA_ProcessIdPropertyId = _PROCESS_ID
+	uiaHandler.AutomationElementMode_None = 0
 	uiaHandler.UIA_InvokePatternId = "invokePattern"
 	uiaHandler.IUIAutomationInvokePattern = object
 	uiaHandler.PropertyConditionFlags_MatchSubstring = 2
@@ -319,11 +375,14 @@ def _loadTelegramModule(*, injectTranslation=True):
 		"comInterfaces.UIAutomationClient": uiaClient,
 		"config": config,
 		"controlTypes": controlTypes,
+		"core": core,
+		"keyboardHandler": keyboardHandler,
 		"logHandler": logHandler,
 		"NVDAObjects": nvdaObjects,
 		"NVDAObjects.UIA": uiaModule,
 		"ui": ui,
 		"UIAHandler": uiaHandler,
+		"winUser": winUser,
 	}
 	previous = {name: sys.modules.get(name) for name in stubs}
 	sys.modules.update(stubs)
@@ -337,6 +396,10 @@ def _loadTelegramModule(*, injectTranslation=True):
 		module._testApi = api
 		module._testConfig = config
 		module._testUi = ui
+		module._testCore = core
+		module._testKeyboard = keyboardHandler
+		module._testWinUser = winUser
+		module._testClient = uiaHandler.handler.clientObject
 		return module
 	finally:
 		for name, value in previous.items():
@@ -781,8 +844,8 @@ class TelegramAppModuleTests(unittest.TestCase):
 		searchControls = _FakeUIA(children=[menu], failQuery=True)
 		searchControls.location = types.SimpleNamespace(left=0, top=0, width=1200, height=800)
 		self.module._testApi.foregroundObject = searchControls
-		self.module._uiaHandler().clientObject.ElementFromPoint = (
-			lambda point: menu if 7 <= point.x <= 47 and 7 <= point.y <= 47 else searchControls
+		self.module._uiaHandler().clientObject.ElementFromPoint = lambda point: (
+			menu if 7 <= point.x <= 47 and 7 <= point.y <= 47 else searchControls
 		)
 
 		self.module.openMainMenu()
@@ -1444,6 +1507,7 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		self.assertEqual(self.module._testUi.messages, ["Bob:"])
 
 	def test_a_sent_reply_keeps_its_read_state_and_sender(self):
+		self.module._testConfig.conf = {"telegramDesktop": {"omitSeen": False, "sayYou": False}}
 		for readState in ("Seen", "Not seen"):
 			with self.subTest(readState=readState):
 				row = _describedMessageRow(
@@ -1703,7 +1767,7 @@ class TelegramReplyReadingTests(unittest.TestCase):
 
 		self.assertEqual(
 			self._spokenName(row),
-			"Seen\nMe\nIn reply to Bob\nSent it\nSent by mail\nOriginal message: a\nb"
+			"You\nIn reply to Bob\nSent it\nSent by mail\nOriginal message: a\nb"
 			"\nSent edited at 2:55 PM\nReactions: 👍",
 		)
 
@@ -1760,7 +1824,7 @@ class TelegramReplyReadingTests(unittest.TestCase):
 			with self.subTest(focus=focus.name):
 				self.module._testApi.focusObject = focus
 
-				self.assertFalse(self.module.canReportReplyQuote())
+				self.assertFalse(self.module.isOnMessage())
 				self.assertFalse(self.module.reportReplyQuote())
 
 	def test_left_arrow_works_in_the_classic_chat_view(self):
@@ -1774,6 +1838,468 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		row = _messageRow(name, _CHAT_LIST_ID)
 
 		self.assertEqual(self._spokenName(row), name)
+
+
+def _sentMessage(readState="Seen", text="hello"):
+	return _describedMessageRow(
+		f"{readState}\nMe\n{text}\nSent at 2:55 PM",
+		[
+			("seen", readState),
+			("sender", "Me"),
+			("message", text),
+			("delivery", "Sent"),
+			("time", "at 2:55 PM"),
+		],
+	)
+
+
+class _ReadingTestCase(unittest.TestCase):
+	def setUp(self):
+		self.module = _loadTelegramModule()
+
+	def _set(self, **settings):
+		self.module._testConfig.conf = {"telegramDesktop": settings}
+
+	def _spokenName(self, row):
+		self.module.AppModule().event_gainFocus(row, lambda: None)
+		return row.name
+
+
+class TelegramMessageReadingTests(_ReadingTestCase):
+	def test_seen_is_left_out_and_the_sender_is_you(self):
+		self.assertEqual(self._spokenName(_sentMessage()), "You\nhello\nSent at 2:55 PM")
+
+	def test_not_seen_is_always_said_first(self):
+		self.assertEqual(self._spokenName(_sentMessage("Not seen")), "Not seen\nYou\nhello\nSent at 2:55 PM")
+
+	def test_seen_is_left_out_in_every_language_but_not_an_unknown_word(self):
+		for word, spoken in (
+			("已讀", "You"),
+			("Просмотрено", "You"),
+			("未讀", "未讀\nYou"),
+			("Vidita", "Vidita\nYou"),
+		):
+			with self.subTest(word=word):
+				self.assertEqual(self._spokenName(_sentMessage(word)), f"{spoken}\nhello\nSent at 2:55 PM")
+
+	def test_seen_is_learned_from_its_label_in_any_other_language(self):
+		notSeen = _sentMessage("Ne vidita")
+		notSeen.children[0].description = "Vidita"
+		self.assertEqual(self._spokenName(notSeen), "Ne vidita\nYou\nhello\nSent at 2:55 PM")
+		seen = _sentMessage("Vidita")
+		seen.children[0].description = "Vidita"
+		self.assertEqual(self._spokenName(seen), "You\nhello\nSent at 2:55 PM")
+
+		# The chat list has the same word, but no label to know it by.
+		self._set(omitChatStatus=True)
+		chat = _describedMessageRow(
+			"Alice, Vidita, ok, at 2:55 PM",
+			[("name", "Alice"), ("message", "ok"), ("delivery", "Vidita"), ("time", "2:55 PM")],
+			_CHAT_LIST_ID,
+		)
+		self.assertEqual(self._spokenName(chat), "Alice, ok, at 2:55 PM")
+
+	def test_the_reply_command_is_learned_from_the_label_of_a_reply(self):
+		row = _describedMessageRow(_RECEIVED_REPLY_NAME, _RECEIVED_REPLY_CELLS)
+		row.children[1].description = "Respondi"
+		self._spokenName(row)
+
+		self.assertEqual(self.module._learnedReplyCommands, {"Respondi"})
+
+	def test_every_adjustment_can_be_turned_off(self):
+		self._set(omitSeen=False, sayYou=False, textBeforeMedia=False, replyReading="telegram")
+		row = _sentMessage()
+		name = row.name
+
+		self.assertEqual(self._spokenName(row), name)
+
+	def test_a_message_text_equal_to_a_removed_line_is_kept(self):
+		self.assertEqual(self._spokenName(_sentMessage(text="Seen\nMe")), "You\nSeen\nMe\nSent at 2:55 PM")
+
+	def _received(self, sender="Alice"):
+		return _describedMessageRow(
+			f"{sender}\nhi\nReceived at 2:55 PM",
+			[("sender", sender), ("message", "hi"), ("delivery", "Received"), ("time", "at 2:55 PM")],
+		)
+
+	def test_sender_names_follow_the_setting(self):
+		self.module._testApi.foregroundObject = types.SimpleNamespace(windowHandle=1)
+		self.module._testWinUser.title = "(3) \u2068Alice\u2069 \u2013 (12)"
+		for setting, sent, received in (
+			("all", "You\n", "Alice\n"),
+			("sent", "You\n", ""),
+			("received", "", "Alice\n"),
+			("none", "", ""),
+		):
+			with self.subTest(setting=setting):
+				self._set(senderNames=setting)
+				self.assertEqual(self._spokenName(_sentMessage()), f"{sent}hello\nSent at 2:55 PM")
+				self.assertEqual(self._spokenName(self._received()), f"{received}hi\nReceived at 2:55 PM")
+
+	def test_group_members_are_always_named(self):
+		self._set(senderNames="none")
+		self.module._testApi.foregroundObject = types.SimpleNamespace(windowHandle=1)
+		for title in ("Alice and friends", "Friends \u2013 (2)", ""):
+			with self.subTest(title=title):
+				self.module._testWinUser.title = title
+				self.assertEqual(self._spokenName(self._received()), "Alice\nhi\nReceived at 2:55 PM")
+
+	def test_the_open_chat_is_known_from_every_form_of_the_title(self):
+		self.module._testApi.foregroundObject = types.SimpleNamespace(windowHandle=1)
+		for title in ("Alice", "(1) Alice", "Alice \u2013 (4)", "(1) Alice @ Me Two (4)"):
+			with self.subTest(title=title):
+				self.module._testWinUser.title = title
+				self.assertTrue(self.module._isOpenChat("Alice"))
+
+	def _video(self):
+		return _describedMessageRow(
+			"Alice\nVideo, Not downloaded, clip.mp4, 01:00, 12.4 MB\nLook\nat this\nReceived at 2:55 PM",
+			[
+				("sender", "Alice"),
+				("media_type", "Video"),
+				("download", "Not downloaded"),
+				("filename", "clip.mp4"),
+				("duration", "01:00"),
+				("file_size", "12.4 MB"),
+				("message", "Look\nat this"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+				("spoiler", "Hidden media"),
+			],
+		)
+
+	def test_a_caption_is_read_before_its_media(self):
+		self.assertEqual(
+			self._spokenName(self._video()),
+			"Alice\nLook\nat this\nVideo, Not downloaded, clip.mp4, 01:00, 12.4 MB\nReceived at 2:55 PM",
+		)
+		self._set(textBeforeMedia=False)
+		row = self._video()
+		name = row.name
+		self.assertEqual(self._spokenName(row), name)
+
+	def test_a_hidden_photo_is_read_after_its_caption(self):
+		row = _describedMessageRow(
+			"Alice\nPhoto, Hidden media, 1280x720\nLook\nReceived at 2:55 PM",
+			[
+				("sender", "Alice"),
+				("media_type", "Photo"),
+				("dimensions", "1280x720"),
+				("message", "Look"),
+				("delivery", "Received"),
+				("spoiler", "Hidden media"),
+			],
+		)
+
+		self.assertEqual(
+			self._spokenName(row), "Alice\nLook\nPhoto, Hidden media, 1280x720\nReceived at 2:55 PM"
+		)
+
+	def test_a_failed_cell_query_keeps_telegrams_reading(self):
+		row = _sentMessage()
+		name = row.name
+		row.failQuery = True
+
+		self.assertEqual(self._spokenName(row), name)
+
+
+class TelegramChatReadingTests(_ReadingTestCase):
+	_GROUP = [
+		("type", "Group"),
+		("name", "Friends, old"),
+		("muted", "Muted"),
+		("pinned", "Pinned"),
+		("unread", "2 new messages"),
+		("sender", "Bob"),
+		("message", "Received, Muted"),
+		("delivery", "Received"),
+		("reactions", "👍 2"),
+		("time", "2:55 PM"),
+	]
+	_GROUP_NAME = (
+		"Group, Friends, old, Muted, Pinned, 2 new messages, Bob: Received, Muted, Reactions: 👍 2"
+		", Received, at 2:55 PM"
+	)
+
+	def _chat(self, name, cells):
+		return _describedMessageRow(name, cells, _CHAT_LIST_ID)
+
+	def test_the_chat_list_is_unchanged_by_default(self):
+		row = self._chat(self._GROUP_NAME, self._GROUP)
+		row.failQuery = True
+
+		self.assertEqual(self._spokenName(row), self._GROUP_NAME)
+
+	def test_received_is_left_out_but_not_from_the_message(self):
+		self._set(omitChatStatus=True)
+
+		self.assertEqual(
+			self._spokenName(self._chat(self._GROUP_NAME, self._GROUP)),
+			self._GROUP_NAME.replace("Reactions: 👍 2, Received, at", "Reactions: 👍 2, at"),
+		)
+
+	def test_only_seen_is_left_out_of_ones_own_last_message(self):
+		self._set(omitChatStatus=True)
+		for state, spoken in (
+			("Seen", "Alice, ok, at 2:55 PM"),
+			("Not seen", "Alice, Not seen, ok, at 2:55 PM"),
+		):
+			with self.subTest(state=state):
+				row = self._chat(
+					f"Alice, {state}, ok, at 2:55 PM",
+					[("name", "Alice"), ("message", "ok"), ("delivery", state), ("time", "2:55 PM")],
+				)
+				self.assertEqual(self._spokenName(row), spoken)
+
+	def test_received_is_left_out_of_a_message_without_text(self):
+		self._set(omitChatStatus=True)
+		row = self._chat(
+			"Alice, Received, at 2:55 PM", [("name", "Alice"), ("delivery", "Received"), ("time", "2:55 PM")]
+		)
+
+		self.assertEqual(self._spokenName(row), "Alice, at 2:55 PM")
+
+	def test_the_type_goes_where_the_setting_puts_it(self):
+		for position, start in (("afterName", "Friends, old, Group, Muted"), ("none", "Friends, old, Muted")):
+			with self.subTest(position=position):
+				self._set(chatTypePosition=position)
+				self.assertEqual(
+					self._spokenName(self._chat(self._GROUP_NAME, self._GROUP)),
+					self._GROUP_NAME.replace("Group, Friends, old, Muted", start),
+				)
+
+	def test_muted_can_be_left_out(self):
+		self._set(sayMutedChats=False)
+
+		self.assertEqual(
+			self._spokenName(self._chat(self._GROUP_NAME, self._GROUP)),
+			self._GROUP_NAME.replace("old, Muted, Pinned", "old, Pinned"),
+		)
+
+	def test_a_topic_is_left_as_telegram_reads_it(self):
+		self._set(omitChatStatus=True, chatTypePosition="none", sayMutedChats=False)
+		row = self._chat("Topic News", [("type", "Topic"), ("name", "News")])
+
+		self.assertEqual(self._spokenName(row), "Topic News")
+
+	def test_list_names_are_left_out_only_when_asked(self):
+		chatList = _FakeUIA(role=_Role.LIST, automationId=_CHAT_LIST_ID)
+		messageList = _FakeUIA(role=_Role.LIST, automationId=_CHAT_VIEW_LIST_ID)
+		other = _FakeUIA(role=_Role.LIST, automationId="class Settings::List")
+		self.assertFalse(self.module.omitsListName(chatList))
+		self._set(omitListNames=True)
+
+		self.assertTrue(self.module.omitsListName(chatList))
+		self.assertTrue(self.module.omitsListName(messageList))
+		self.assertFalse(self.module.omitsListName(other))
+		self.assertFalse(self.module.omitsListName(_messageRow("hi")))
+
+	def test_every_setting_has_a_default_that_matches_its_spec(self):
+		self.assertEqual(set(self.module.CONFIG_SPEC), set(self.module._SETTING_DEFAULTS))
+		for setting, default in self.module._SETTING_DEFAULTS.items():
+			with self.subTest(setting=setting):
+				expected = f'default="{default}")' if isinstance(default, str) else f"default={default})"
+				self.assertTrue(self.module.CONFIG_SPEC[setting].endswith(expected))
+
+
+_PLAYER_ID = f"{_MAIN_WIDGET_ID}.class Media::Player::Widget"
+
+
+class TelegramNavigationTests(unittest.TestCase):
+	def setUp(self):
+		self.module = _loadTelegramModule()
+		self.messages = self.module._testUi.messages
+
+	def _window(self, *children):
+		self.module._testApi.foregroundObject = _FakeUIA(className="MainWindow", children=children)
+
+	def test_the_message_list_is_focused_in_both_chat_views(self):
+		for listId in (_CHAT_VIEW_LIST_ID, _CLASSIC_HISTORY_LIST_ID):
+			with self.subTest(listId=listId):
+				chats = _FakeUIA(role=_Role.LIST, automationId=_CHAT_LIST_ID)
+				hidden = _FakeUIA(role=_Role.LIST, automationId=listId, isOffscreen=True)
+				target = _FakeUIA(role=_Role.LIST, automationId=listId)
+				self._window(chats, hidden, target)
+
+				self.module.focusMessageList()
+
+				self.assertTrue(target.focused)
+				self.assertFalse(chats.focused or hidden.focused)
+		self.assertEqual(self.messages, [])
+
+	def test_the_selected_folder_is_focused(self):
+		listId = "class Window::FiltersMenu.class Window::`anonymous namespace'::TabListLayout"
+		folders = [
+			_FakeUIA(role=_Role.LISTITEM),
+			_FakeUIA(role=_Role.LISTITEM, states={_State.SELECTED}),
+		]
+		self._window(_FakeUIA(role=_Role.LIST, automationId=listId, children=folders))
+
+		self.module.focusChatFolders()
+
+		self.assertEqual([folder.focused for folder in folders], [False, True])
+
+	def test_the_message_input_is_told_from_the_search_field(self):
+		field = ".class Ui::InputField.class Ui::InputField::Inner"
+		search = _FakeUIA(role=_Role.EDITABLETEXT, automationId=f"class Dialogs::Widget{field}")
+		for view in ("HistoryWidget", "HistoryView::ChatWidget.class Ui::RpWidget"):
+			with self.subTest(view=view):
+				composer = _FakeUIA(role=_Role.EDITABLETEXT, automationId=f"class {view}{field}")
+				self._window(search, composer)
+
+				self.module.focusMessageInput()
+
+				self.assertTrue(composer.focused)
+				self.assertFalse(search.focused)
+
+	def test_missing_places_are_reported(self):
+		self._window()
+
+		self.module.focusMessageList()
+		self.module.focusChatFolders()
+		self.module.focusMessageInput()
+		self.module.changePlaybackSpeed()
+		self.module.closePlayer()
+
+		self.assertEqual(
+			self.messages,
+			[
+				"Message list not found",
+				"Chat folder list not found",
+				"Message input field not found",
+				"Nothing is playing right now",
+				"Nothing is playing right now",
+			],
+		)
+
+	def test_the_speed_is_changed_and_focus_put_back_silently(self):
+		focus = _messageRow("hi")
+		button = _FakeUIA(
+			role=_Role.BUTTON,
+			name="Playback speed: 1.5x",
+			automationId=f"{_PLAYER_ID}.class Ui::RpWidget.class Media::Player::SpeedButton",
+		)
+		self._window(button)
+		self.module._testApi.focusObject = focus
+
+		self.module.changePlaybackSpeed()
+
+		self.assertEqual(button.actionCount, 1)
+		self.assertTrue(focus.focused)
+		self.assertEqual(self.messages, ["Playback speed: 1.5x"])
+		self.assertTrue(self.module.silencesFocus(button))
+		self.assertTrue(self.module.silencesFocus(focus))
+		self.assertTrue(self.module.silencesFocus(_FakeUIA(), entered=True))
+		self.assertFalse(self.module.silencesFocus(_FakeUIA()))
+		self.module._quietPress = self.module._quietPress._replace(until=0)
+		self.assertFalse(self.module.silencesFocus(focus))
+
+	def test_the_rightmost_of_the_players_buttons_closes_it(self):
+		buttons = [
+			_FakeUIA(
+				role=_Role.BUTTON,
+				automationId=f"{_PLAYER_ID}.class Ui::IconButton",
+				rectangle=(left, 0, 30, 30),
+			)
+			for left in (40, 900, 10)
+		]
+		self._window(*buttons)
+
+		self.module.closePlayer()
+
+		self.assertEqual([button.actionCount for button in buttons], [0, 1, 0])
+		self.assertEqual(self.messages, ["The audio player has been closed"])
+
+
+class TelegramMenuCommandTests(unittest.TestCase):
+	def setUp(self):
+		self.module = _loadTelegramModule()
+		self.module._testApi.foregroundObject = _FakeUIA(className="MainWindow")
+		self.module._testApi.focusObject = _sentMessage()
+		self.sent = self.module._testKeyboard.sent
+		self.messages = self.module._testUi.messages
+		self.module._testClient.root = _FakeUIA()
+
+	def _openMenu(self, *names):
+		items = [_FakeUIA(role=_Role.MENUITEM, name=name) for name in names]
+		menu = _FakeUIA(role=_Role.MENU, children=items)
+		foreign = _FakeUIA(role=_Role.MENU, children=[_FakeUIA(role=_Role.MENUITEM, name="Reply")])
+		foreign.processID = 2
+		self.module._testClient.root = _FakeUIA(children=[foreign, menu])
+		return items
+
+	def _runTimers(self, limit=100):
+		calls = self.module._testCore.calls
+		while calls and limit:
+			limit -= 1
+			function, args = calls.pop(0)
+			function(*args)
+		self.assertEqual(calls, [])
+
+	def test_reply_and_edit_are_chosen_from_the_menu(self):
+		for command, names, index in (
+			(self.module.replyToMessage, ("Reply", "Pin", "Edit"), 0),
+			(self.module.editMessage, ("Reply", "Pin", "Edit"), 2),
+			(self.module.replyToMessage, ("\u200eرد", "تحرير"), 0),
+			(self.module.editMessage, ("回覆", "編輯\tCtrl+E"), 1),
+		):
+			with self.subTest(names=names, index=index):
+				self.sent.clear()
+				items = self._openMenu(*names)
+
+				self.assertTrue(command())
+				self.assertTrue(self.module.silencesFocus(items[0]))
+				self._runTimers()
+
+				self.assertEqual(
+					[item.actionCount for item in items], [int(i == index) for i in range(len(items))]
+				)
+				self.assertEqual(self.sent, ["applications"])
+				self.assertFalse(self.module.silencesFocus(items[0]))
+		self.assertEqual(self.messages, [])
+
+	def test_the_menu_is_awaited(self):
+		self.module.replyToMessage()
+		function, args = self.module._testCore.calls.pop(0)
+		function(*args)
+		items = self._openMenu("Reply")
+		self._runTimers()
+
+		self.assertEqual(items[0].actionCount, 1)
+
+	def test_the_menu_is_closed_without_the_command(self):
+		items = self._openMenu("Reply", "Pin")
+
+		self.module.editMessage()
+		self._runTimers()
+
+		self.assertEqual([item.actionCount for item in items], [0, 0])
+		self.assertEqual(self.sent, ["applications", "escape"])
+		self.assertEqual(self.messages, ["Unable to edit this message"])
+
+	def test_a_menu_that_never_opens_is_reported(self):
+		self.module.replyToMessage()
+		self._runTimers()
+
+		self.assertEqual(self.sent, ["applications"])
+		self.assertEqual(self.messages, ["Unable to reply to this message"])
+
+	def test_backspace_is_left_to_telegram_while_messages_are_selected(self):
+		selected = _FakeUIA(role=_Role.LISTITEM, automationId=_CHAT_VIEW_LIST_ID, states={_State.SELECTED})
+		focus = _FakeUIA(role=_Role.LISTITEM, automationId=_CHAT_VIEW_LIST_ID)
+		_FakeUIA(role=_Role.LIST, automationId=_CHAT_VIEW_LIST_ID, children=[selected, focus])
+		for row in (selected, focus):
+			self.module._testApi.focusObject = row
+			self.assertFalse(self.module.canEditMessage())
+			self.assertFalse(self.module.editMessage())
+		self.assertEqual(self.sent, [])
+
+	def test_the_keys_are_left_alone_away_from_messages(self):
+		self.module._testApi.focusObject = _FakeUIA(role=_Role.EDITABLETEXT)
+
+		self.assertFalse(self.module.replyToMessage())
+		self.assertFalse(self.module.editMessage())
+		self.assertEqual(self.sent, [])
 
 
 if __name__ == "__main__":

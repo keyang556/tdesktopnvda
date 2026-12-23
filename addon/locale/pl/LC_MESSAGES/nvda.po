@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Move focus to chat list"
+msgstr "przenosi fokus do listy czatów"
+
+msgid "Chat list not found"
+msgstr "Nie znaleziono listy czatów"
+
+msgid "Chat list is empty"
+msgstr "Lista czatów jest pusta"
+
+msgid "Answer the incoming call"
+msgstr "Odbierz połączenie"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Naciska przycisk \"Wycisz/wyłącz wyciszenie mikrofonu\""
+
+msgid "Turn the camera on or off during a call"
+msgstr "Naciśnij przycisk \"Włącz/wyłącz kamerę\""
+
+msgid "Read the original message of the current reply"
+msgstr "Odczytuje oryginalną wiadomość, na którą udzielono odpowiedzi"
+
+msgid "Go to messages"
+msgstr "Przejdź do wiadomości"
+
+msgid "Move focus to list of chat folders"
+msgstr "Przenosi fokus do listy folderów czatów"
+
+msgid "Chat folder list not found"
+msgstr "Nie znaleziono listy folderów czatów"
+
+msgid "Go to message input field"
+msgstr "Przejdź do pola wprowadzania wiadomości"
+
+msgid "Message input field not found"
+msgstr "Nie znaleziono pola do wprowadzania wiadomości"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Zwiększa/zmniejsza prędkość odtwarzania wiadomości głosowych"
+
+msgid "Nothing is playing right now"
+msgstr "Teraz nic nie jest odtwarzane"
+
+msgid "Close audio player"
+msgstr "Zamknij odtwarzacz"
+
+msgid "The audio player has been closed"
+msgstr "Odtwarzacz audio został zamknięty"
+
+msgid "Reply to message"
+msgstr "Odpowiedz na wiadomość"
+
+msgid "Edit message"
+msgstr "Edytuj wiadomość"
+
+msgid "You"
+msgstr "Ty"
+
+msgid "Say the sender's name in:"
+msgstr "Odczytuj nazwę nadawcy w:"
+
+msgid "In all messages"
+msgstr "We wszystkich wiadomościach"
+
+msgid "Only in sent messages"
+msgstr "Tylko w wysłanych wiadomościach"
+
+msgid "Only in received messages"
+msgstr "Tylko w odebranych wiadomościach"
+
+msgid "Do not say at all"
+msgstr "Nie odczytuj wcale"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Odczytuj typ czatu na liście czatów:"
+
+msgid "Before chat name"
+msgstr "Przed nazwą czatu"
+
+msgid "After chat name"
+msgstr "Po nazwie czatu"
+
+msgid "Do not speak chat type"
+msgstr "Nie odczytuj typu czatu"

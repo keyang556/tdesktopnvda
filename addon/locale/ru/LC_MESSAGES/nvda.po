@@ -119,3 +119,93 @@ msgstr "Как в Unigram: только ответ"
 
 msgid "Like LINE MR: the reply, then the original message"
 msgstr "Как в LINE MR: ответ, затем исходное сообщение"
+
+msgid "Go to messages"
+msgstr "Перейти к сообщениям"
+
+msgid "Message list not found"
+msgstr "Список сообщений не найден"
+
+msgid "Move focus to list of chat folders"
+msgstr "Переместить фокус к списку папок"
+
+msgid "Chat folder list not found"
+msgstr "Список папок не найден"
+
+msgid "Go to message input field"
+msgstr "Перейти к полю ввода сообщения"
+
+msgid "Message input field not found"
+msgstr "Поле ввода сообщения не найдено"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Увеличить или уменьшить скорость воспроизведения голосовых сообщений"
+
+msgid "Nothing is playing right now"
+msgstr "Сейчас ничего не воспроизводится"
+
+msgid "Close audio player"
+msgstr "Закрыть аудио плеер"
+
+msgid "The audio player has been closed"
+msgstr "Аудио плеер был закрыт"
+
+msgid "Reply to message"
+msgstr "Ответить на сообщение"
+
+msgid "Unable to reply to this message"
+msgstr "Не удалось ответить на это сообщение"
+
+msgid "Edit message"
+msgstr "Редактировать сообщение"
+
+msgid "Unable to edit this message"
+msgstr "Не удалось изменить это сообщение"
+
+msgid "You"
+msgstr "Вы"
+
+msgid "Say the sender's name in:"
+msgstr "Произносить имя отправителя в:"
+
+msgid "In all messages"
+msgstr "Во всех сообщениях"
+
+msgid "Only in sent messages"
+msgstr "Только в отправленных сообщениях"
+
+msgid "Only in received messages"
+msgstr "Только в полученных сообщениях"
+
+msgid "Do not say at all"
+msgstr "Не проговаривать"
+
+msgid "Say \"You\" instead of \"Me\" for your own messages"
+msgstr "Говорить «Вы» вместо «Меня» в своих сообщениях"
+
+msgid "Omit \"Seen\" from messages"
+msgstr "Не произносить «Просмотрено» в сообщениях"
+
+msgid "Read the text of a message before its media details"
+msgstr "Читать текст сообщения перед сведениями о медиа"
+
+msgid "Omit \"Received\" and \"Seen\" from the chat list"
+msgstr "Не произносить «Получено» и «Просмотрено» в списке чатов"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Произносить тип чата в списке чатов:"
+
+msgid "Before chat name"
+msgstr "Перед названием чата"
+
+msgid "After chat name"
+msgstr "После названия чата"
+
+msgid "Do not speak chat type"
+msgstr "Не произносить тип чата"
+
+msgid "Announce muted chats in the chat list"
+msgstr "Сообщать в списке чатов о чатах без звука"
+
+msgid "Omit the names of the chat list and message list when entering them"
+msgstr "Не произносить названия списка чатов и списка сообщений при переходе в них"

@@ -90,10 +90,7 @@ def _isTelegramObject(obj: object) -> bool:
 	if _UNIGRAM_IDENTIFIER in productName or _UNIGRAM_IDENTIFIER in appPath:
 		return False
 
-	return (
-		productName == _TELEGRAM_PRODUCT_NAME
-		and ntpath.basename(appPath) == _TELEGRAM_EXECUTABLE_NAME
-	)
+	return productName == _TELEGRAM_PRODUCT_NAME and ntpath.basename(appPath) == _TELEGRAM_EXECUTABLE_NAME
 
 
 def _foregroundObject() -> object | None:
@@ -155,32 +152,106 @@ class TelegramSettingsPanel(SettingsPanel):
 
 	def makeSettings(self, settingsSizer: wx.BoxSizer) -> None:
 		helper = guiHelper.BoxSizerHelper(self, sizer=settingsSizer)
-		self._replyReadings: tuple[str, ...] = (
-			_telegramModule.REPLY_READING_TELEGRAM,
-			_telegramModule.REPLY_READING_UNIGRAM,
-			_telegramModule.REPLY_READING_LINE_MR,
-		)
-		self.replyReadingChoice: wx.Choice = helper.addLabeledControl(
+		module = _telegramModule
+		# Each choice with the values it stands for, and each check box, by setting.
+		self._choices: dict[str, tuple[wx.Choice, tuple[str, ...]]] = {}
+		self._checkBoxes: dict[str, wx.CheckBox] = {}
+		self._addChoice(
+			helper,
+			module.REPLY_READING,
 			# Translators: A setting in the Telegram Desktop Accessibility category of NVDA's Settings.
 			_("Read &replies:"),
-			wx.Choice,
-			choices=[
+			(
 				# Translators: A way to read replies: Telegram's own, which this add-on leaves as it is.
-				_("Telegram's default (unchanged)"),
+				(module.REPLY_READING_TELEGRAM, _("Telegram's default (unchanged)")),
 				# Translators: A way to read replies, without the message they answer.
-				_("Like Unigram: the reply only"),
+				(module.REPLY_READING_UNIGRAM, _("Like Unigram: the reply only")),
 				# Translators: A way to read replies, followed by the message they answer.
-				_("Like LINE MR: the reply, then the original message"),
-			],
+				(module.REPLY_READING_LINE_MR, _("Like LINE MR: the reply, then the original message")),
+			),
 		)
-		self.replyReadingChoice.SetSelection(
-			self._replyReadings.index(_addonConfig()[_telegramModule.REPLY_READING]),
+		self._addChoice(
+			helper,
+			module.SENDER_NAMES,
+			# Translators: A setting for which messages say the name of their sender.
+			_("Say the sender's name in:"),
+			(
+				# Translators: The sender's name is said in every message.
+				(module.SENDER_NAMES_ALL, _("In all messages")),
+				# Translators: The sender's name is said in the user's own messages.
+				(module.SENDER_NAMES_SENT, _("Only in sent messages")),
+				# Translators: The sender's name is said in messages from others.
+				(module.SENDER_NAMES_RECEIVED, _("Only in received messages")),
+				# Translators: The sender's name is not said, except for the members of a group.
+				(module.SENDER_NAMES_NONE, _("Do not say at all")),
+			),
+		)
+		# Translators: A setting to replace Telegram's word for the sender of the user's own messages.
+		self._addCheckBox(helper, module.SAY_YOU, _('Say "You" instead of "Me" for your own messages'))
+		# Translators: A setting to leave Telegram's "Seen" out of messages. "Not seen" is still said.
+		self._addCheckBox(helper, module.OMIT_SEEN, _('Omit "Seen" from messages'))
+		self._addCheckBox(
+			helper,
+			module.TEXT_BEFORE_MEDIA,
+			# Translators: A setting to read the caption of a photo or file before its type, size and so on.
+			_("Read the text of a message before its media details"),
+		)
+		self._addCheckBox(
+			helper,
+			module.OMIT_CHAT_STATUS,
+			# Translators: A setting to leave the delivery state out of the chat list.
+			_('Omit "Received" and "Seen" from the chat list'),
+		)
+		self._addChoice(
+			helper,
+			module.CHAT_TYPE_POSITION,
+			# Translators: A setting for where the chat list says a chat's type, such as "Group".
+			_("Speak the type of chat in the chat list:"),
+			(
+				# Translators: The type of a chat is said before its name.
+				(module.CHAT_TYPE_BEFORE_NAME, _("Before chat name")),
+				# Translators: The type of a chat is said after its name.
+				(module.CHAT_TYPE_AFTER_NAME, _("After chat name")),
+				# Translators: The type of a chat is not said.
+				(module.CHAT_TYPE_NOT_SAID, _("Do not speak chat type")),
+			),
+		)
+		# Translators: A setting to say in the chat list that a chat is muted.
+		self._addCheckBox(helper, module.SAY_MUTED_CHATS, _("Announce muted chats in the chat list"))
+		self._addCheckBox(
+			helper,
+			module.OMIT_LIST_NAMES,
+			# Translators: A setting to leave out the names of the two lists when focus moves into them.
+			_("Omit the names of the chat list and message list when entering them"),
 		)
 
+	def _addChoice(
+		self,
+		helper: guiHelper.BoxSizerHelper,
+		setting: str,
+		label: str,
+		options: tuple[tuple[str, str], ...],
+	) -> None:
+		values = tuple(value for value, _optionLabel in options)
+		choice: wx.Choice = helper.addLabeledControl(
+			label,
+			wx.Choice,
+			choices=[optionLabel for _value, optionLabel in options],
+		)
+		choice.SetSelection(values.index(_addonConfig()[setting]))
+		self._choices[setting] = (choice, values)
+
+	def _addCheckBox(self, helper: guiHelper.BoxSizerHelper, setting: str, label: str) -> None:
+		checkBox: wx.CheckBox = helper.addItem(wx.CheckBox(self, label=label))
+		checkBox.SetValue(_addonConfig()[setting])
+		self._checkBoxes[setting] = checkBox
+
 	def onSave(self) -> None:
-		_addonConfig()[_telegramModule.REPLY_READING] = self._replyReadings[
-			self.replyReadingChoice.GetSelection()
-		]
+		section = _addonConfig()
+		for setting, (choice, values) in self._choices.items():
+			section[setting] = values[choice.GetSelection()]
+		for setting, checkBox in self._checkBoxes.items():
+			section[setting] = checkBox.GetValue()
 
 
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
@@ -211,22 +282,27 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if not _telegramIsInForeground():
 			return None
 		script = super().getScript(gesture)
-		if script == self.script_reportReplyQuote and not _telegramModule.canReportReplyQuote():
-			# Left Arrow moves the caret in the composer, where NVDA has to read
-			# what it moved over, so it is only claimed on a message.
+		if (
+			script in (self.script_reportReplyQuote, self.script_replyToMessage)
+			and not _telegramModule.isOnMessage()
+		) or (script == self.script_editMessage and not _telegramModule.canEditMessage()):
+			# These keys move the caret, press a control or delete elsewhere, where
+			# NVDA has to report what they did, so they are only claimed on a message.
 			return None
 		return script
 
-	def _cleanControlName(self, obj: object) -> None:
+	def event_gainFocus(self, obj: object, nextHandler: Callable[[], None]) -> None:
 		if _isTelegramObject(obj):
 			_telegramModule._cleanTelegramControlName(obj)
-
-	def event_gainFocus(self, obj: object, nextHandler: Callable[[], None]) -> None:
-		self._cleanControlName(obj)
+			if _telegramModule.silencesFocus(obj):
+				return
 		nextHandler()
 
 	def event_focusEntered(self, obj: object, nextHandler: Callable[[], None]) -> None:
-		self._cleanControlName(obj)
+		if _isTelegramObject(obj):
+			_telegramModule._cleanTelegramControlName(obj)
+			if _telegramModule.silencesFocus(obj, entered=True) or _telegramModule.omitsListName(obj):
+				return
 		nextHandler()
 
 	@script(
@@ -242,6 +318,61 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			_passGestureToApplication(gesture)
 			return
 		_telegramModule.focusChatList()
+
+	@script(
+		# Translators: The description of a command to move focus to the messages of the open Telegram chat.
+		description=_("Go to messages"),
+		gesture="kb:alt+2",
+	)
+	def script_focusMessageList(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground():
+			_passGestureToApplication(gesture)
+			return
+		_telegramModule.focusMessageList()
+
+	@script(
+		# Translators: The description of a command to move focus to Telegram's chat folders.
+		description=_("Move focus to list of chat folders"),
+		gesture="kb:alt+4",
+	)
+	def script_focusChatFolders(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground():
+			_passGestureToApplication(gesture)
+			return
+		_telegramModule.focusChatFolders()
+
+	@script(
+		# Translators: The description of a command to move focus to the field for writing a Telegram message.
+		description=_("Go to message input field"),
+		gesture="kb:alt+d",
+	)
+	def script_focusMessageInput(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground():
+			_passGestureToApplication(gesture)
+			return
+		_telegramModule.focusMessageInput()
+
+	@script(
+		# Translators: The description of a command to change the speed of the playing voice message.
+		description=_("Increase/decrease the playback speed of voice messages"),
+		gesture="kb:alt+s",
+	)
+	def script_changePlaybackSpeed(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground():
+			_passGestureToApplication(gesture)
+			return
+		_telegramModule.changePlaybackSpeed()
+
+	@script(
+		# Translators: The description of a command to close Telegram's player of voice messages and music.
+		description=_("Close audio player"),
+		gesture="kb:alt+e",
+	)
+	def script_closePlayer(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground():
+			_passGestureToApplication(gesture)
+			return
+		_telegramModule.closePlayer()
 
 	@script(
 		# Translators: The description of a command to open Telegram's main menu.
@@ -318,4 +449,22 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		# Telegram does nothing with Left Arrow on a message. Off a message, the
 		# key is NVDA's again.
 		if not _telegramIsInForeground() or not _telegramModule.reportReplyQuote():
+			_runNVDACommandInstead(self, gesture)
+
+	@script(
+		# Translators: The description of a command to reply to the focused Telegram message.
+		description=_("Reply to message"),
+		gesture="kb:enter",
+	)
+	def script_replyToMessage(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.replyToMessage():
+			_runNVDACommandInstead(self, gesture)
+
+	@script(
+		# Translators: The description of a command to edit the focused Telegram message.
+		description=_("Edit message"),
+		gesture="kb:backspace",
+	)
+	def script_editMessage(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.editMessage():
 			_runNVDACommandInstead(self, gesture)

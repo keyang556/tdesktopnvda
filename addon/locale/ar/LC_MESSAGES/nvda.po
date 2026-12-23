@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Move focus to chat list"
+msgstr "نقل التركيز إلى قائمة الدردشات"
+
+msgid "Chat list not found"
+msgstr "قائمة الدردشات غير موجودة"
+
+msgid "Chat list is empty"
+msgstr "قائمة الدردشات فارغة"
+
+msgid "Answer the incoming call"
+msgstr "قبول المكالمة"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "الضغط على زر \"كتم / إلغاء كتم المايكروفون\""
+
+msgid "Turn the camera on or off during a call"
+msgstr "اضغط على زر \"تفعيل / تعطيل الكاميرا\""
+
+msgid "Read the original message of the current reply"
+msgstr "قراءة الرسالة الأصلية التي تم الرد عليها"
+
+msgid "Go to messages"
+msgstr "الانتقال إلى الرسائل"
+
+msgid "Move focus to list of chat folders"
+msgstr "الإنتقال إلى مجلد قائمة المحادثات"
+
+msgid "Chat folder list not found"
+msgstr "مجلد قائمة المحادثات غير موجود"
+
+msgid "Go to message input field"
+msgstr "الانتقال إلى حقل إدخال الرسالة"
+
+msgid "Message input field not found"
+msgstr "حقل إدخال الرسالة غير موجود"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "زيادة / تقليل سرعة تشغيل الرسائل الصوتية"
+
+msgid "Nothing is playing right now"
+msgstr "لا يُوجَد شيء يَتِمُّ تشغيله الآن"
+
+msgid "Close audio player"
+msgstr "إغلاق مُشَغِّل الصوتيات"
+
+msgid "The audio player has been closed"
+msgstr "تم إغلاق مُشَغِّل الصوتيات"
+
+msgid "Reply to message"
+msgstr "الرَدُّ على الرسالة"
+
+msgid "Edit message"
+msgstr "تعديلُ الرسالة"
+
+msgid "You"
+msgstr "أنت"
+
+msgid "Say the sender's name in:"
+msgstr "نُطْقِ اسم المرسل في:"
+
+msgid "In all messages"
+msgstr "في جميع الرسائل"
+
+msgid "Only in sent messages"
+msgstr "فقط في الرسائل المرسلة"
+
+msgid "Only in received messages"
+msgstr "فقط في الرسائل المستلمة"
+
+msgid "Do not say at all"
+msgstr "عدم النُطْقِ مُطلقًا"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "نُطْقِ نوع الدردشة في قائمة الدردشات:"
+
+msgid "Before chat name"
+msgstr "قبل اسم الدردشة"
+
+msgid "After chat name"
+msgstr "بعد اسم الدردشة"
+
+msgid "Do not speak chat type"
+msgstr "لم يتم نُطْقِ  نوع الدردشة"

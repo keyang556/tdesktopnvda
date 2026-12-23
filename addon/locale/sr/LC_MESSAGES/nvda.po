@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: sr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Move focus to chat list"
+msgstr "Pomeranje fokusa  u listu ćaskanja"
+
+msgid "Chat list not found"
+msgstr "Lista ćaskanja nije pronađena"
+
+msgid "Chat list is empty"
+msgstr "Lista ćaskanja je prazna"
+
+msgid "Answer the incoming call"
+msgstr "Prihvati poziv"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Pritisni \"Uključi/isključi mikrofon\" dugme"
+
+msgid "Turn the camera on or off during a call"
+msgstr "Pritisni \"Uključi/isključi kameru\" dugme"
+
+msgid "Read the original message of the current reply"
+msgstr "Najavi originalnu poruku, poruku na koju je odgovoreno"
+
+msgid "Go to messages"
+msgstr "Idi na poruke"
+
+msgid "Move focus to list of chat folders"
+msgstr "Pomeranje fokusa  u listu fascikli za ćaskanje"
+
+msgid "Chat folder list not found"
+msgstr "Lista fascikli za ćaskanje nije pronađena"
+
+msgid "Go to message input field"
+msgstr "Idi na polje za unos poruke"
+
+msgid "Message input field not found"
+msgstr "Polje za unos poruke nije pronađeno"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Povećavanje i smanjivanje brzine reprodukcije glasovne poruke"
+
+msgid "Nothing is playing right now"
+msgstr "Trenutno se ništa ne reprodukuje"
+
+msgid "Close audio player"
+msgstr "Zatvori audio plejer"
+
+msgid "The audio player has been closed"
+msgstr "Audio plejer je zatvoren"
+
+msgid "Reply to message"
+msgstr "Odgovori na poruku"
+
+msgid "Edit message"
+msgstr "Izmeni poruku"
+
+msgid "You"
+msgstr "Vi"
+
+msgid "Say the sender's name in:"
+msgstr "Izgovori ime pošiljaoca u:"
+
+msgid "In all messages"
+msgstr "U svim porukama"
+
+msgid "Only in sent messages"
+msgstr "Samo u poslatim porukama"
+
+msgid "Only in received messages"
+msgstr "Samo u primljenim porukama"
+
+msgid "Do not say at all"
+msgstr "Ne govori uopšte"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Izgovori tip ćaskanja u listi za ćaskanje:"
+
+msgid "Before chat name"
+msgstr "Pre imena za ćaskanje"
+
+msgid "After chat name"
+msgstr "Posle imena za ćaskanje"
+
+msgid "Do not speak chat type"
+msgstr "Ne izgovaraj tip ćaskanja"

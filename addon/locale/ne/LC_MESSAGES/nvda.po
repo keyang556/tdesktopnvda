@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: ne\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Move focus to chat list"
+msgstr "फोकस लाई च्याट सूचीमा लैजानुहोस"
+
+msgid "Chat list not found"
+msgstr "च्याट सूची फेला परेन"
+
+msgid "Chat list is empty"
+msgstr "च्याट सूची खाली छ"
+
+msgid "Answer the incoming call"
+msgstr "कल स्वीकार गर्नुहोस्"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "\"म्युट/अनम्युट माइक्रोफोन\" बटन थिच्नुहोस्"
+
+msgid "Turn the camera on or off during a call"
+msgstr "\"क्यामेरा सक्षम/असक्षम गर्नुहोस्\" बटन थिच्नुहोस्"
+
+msgid "Read the original message of the current reply"
+msgstr "कुन् शन्देशमा जबाफ प्राप्त भएकोहो, त्यो पनि पढ्नुहोस ।"
+
+msgid "Go to messages"
+msgstr "सन्देशहरूमा जानुहोस्"
+
+msgid "Move focus to list of chat folders"
+msgstr "फोकस लाई च्याट फोल्डरहरूको सूचीमा सार्नुहोस्"
+
+msgid "Chat folder list not found"
+msgstr "च्याट फोल्डर सूची फेला परेन"
+
+msgid "Go to message input field"
+msgstr "सन्देश लेखन बाकसमा जानुहोस्"
+
+msgid "Message input field not found"
+msgstr "सन्देश लेखन बाकस फेला परेन"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "आवाज शन्देशहरूको बज्ने गति बढाउनुहोस्/घटाउनुहोस्"
+
+msgid "Nothing is playing right now"
+msgstr "हाल केहि पनि बजिरहेको छैन"
+
+msgid "Close audio player"
+msgstr "अडियो प्लेयर बन्द गर्नुहोस्"
+
+msgid "The audio player has been closed"
+msgstr "अडियो प्लेयर बन्द गरिएको छ"
+
+msgid "Reply to message"
+msgstr "सन्देशको जवाफ दिनुहोस्"
+
+msgid "Edit message"
+msgstr "सन्देश सम्पादन गर्नुहोस्"
+
+msgid "You"
+msgstr "तपाईं"
+
+msgid "Say the sender's name in:"
+msgstr "यसमा प्रेषकको नाम भन्नुहोस्:"
+
+msgid "In all messages"
+msgstr "सबै सन्देशहरूमा"
+
+msgid "Only in sent messages"
+msgstr "पठाइएको सन्देशहरूमा मात्र"
+
+msgid "Only in received messages"
+msgstr "प्राप्त सन्देशहरूमा मात्र"
+
+msgid "Do not say at all"
+msgstr "कुनैपनि नबोल्ने"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "च्याट सूचीमा कुराकानीको प्रकार बोल्नुहोस्:"
+
+msgid "Before chat name"
+msgstr "च्याटको नाम भन्दा अगाडि"
+
+msgid "After chat name"
+msgstr "च्याटको नाम भन्दा पछाडि"
+
+msgid "Do not speak chat type"
+msgstr "च्याट प्रकार नबोल्ने"

@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Move focus to chat list"
+msgstr "Posiziona il focus sull'elenco delle chat"
+
+msgid "Chat list not found"
+msgstr "Lista delle chat non trovata"
+
+msgid "Chat list is empty"
+msgstr "La lista delle chat è vuota"
+
+msgid "Answer the incoming call"
+msgstr "Rispondi alla chiamata"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Preme il pulsante per attivare o disattivare il microfono"
+
+msgid "Turn the camera on or off during a call"
+msgstr "Preme il pulsante per attivare o disattivare la fotocamera"
+
+msgid "Read the original message of the current reply"
+msgstr "Annuncia il messaggio originale, o il messaggio a cui è stata data risposta"
+
+msgid "Go to messages"
+msgstr "Vai ai messaggi"
+
+msgid "Move focus to list of chat folders"
+msgstr "Posiziona il focus sull'elenco delle cartelle delle chat"
+
+msgid "Chat folder list not found"
+msgstr "Elenco cartelle chat non trovato"
+
+msgid "Go to message input field"
+msgstr "Vai al campo di immissione del messaggio"
+
+msgid "Message input field not found"
+msgstr "Campo di immissione del messaggio non trovato"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Aumenta o diminuisci la velocità di riproduzione dei messaggi vocali"
+
+msgid "Nothing is playing right now"
+msgstr "Non c'è nulla in riproduzione in questo momento"
+
+msgid "Close audio player"
+msgstr "Chiudi il player"
+
+msgid "The audio player has been closed"
+msgstr "Il player è stato chiuso"
+
+msgid "Reply to message"
+msgstr "Rispondi al messaggio"
+
+msgid "Edit message"
+msgstr "Modifica messaggio"
+
+msgid "You"
+msgstr "Tu"
+
+msgid "Say the sender's name in:"
+msgstr "Pronuncia il nome del mittente in:"
+
+msgid "In all messages"
+msgstr "In tutti i messaggi"
+
+msgid "Only in sent messages"
+msgstr "Solo nei messaggi inviati"
+
+msgid "Only in received messages"
+msgstr "Solo nei messaggi ricevuti"
+
+msgid "Do not say at all"
+msgstr "Non annunciarlo"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Pronuncia il tipo di chat nell'elenco delle chat:"
+
+msgid "Before chat name"
+msgstr "Prima del nome della chat"
+
+msgid "After chat name"
+msgstr "Dopo il nome della chat"
+
+msgid "Do not speak chat type"
+msgstr "Non pronunciare la tipologia della chat"

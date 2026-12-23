@@ -12,9 +12,13 @@ Telegram Desktop Accessibility is an NVDA add-on for Telegram Desktop on Windows
 
 * `Alt+1` moves focus to the selected chat in the chat list, or to the first chat when no chat is selected.
 * `Alt+M` opens Telegram's main menu.
+* `Alt+2`, `Alt+4` and `Alt+D` move focus to the messages of the open chat, to the selected chat folder in the side bar, and to the message input field.
 * `Ctrl+Enter` on a message opens its link, or lists them when the message has several. Only web, e-mail and Telegram links are offered; file paths in a message are never opened. Elsewhere, such as in the message composer, `Ctrl+Enter` reaches Telegram unchanged.
 * Replies can be read in three ways, chosen in NVDA's settings: as Telegram reads them, with the whole original message before the reply; like Unigram, with who is replied to and then the reply only; or like LINE MR, with the reply first and then "Original message: " and its text. Like Unigram is the default. Apart from "Original message", Telegram's own wording is kept, so it follows Telegram's display language.
 * `Left Arrow` on a reply reads who wrote the original message and all of its text, as in UnigramPlus: "Bob: Meet at 10:30?". It does so whichever way replies are read.
+* `Enter` on a message replies to it, and `Backspace` edits it. While messages are selected, `Backspace` still deletes them, as in Telegram.
+* `Alt+S` switches the playback speed of a voice message and reports the new speed, and `Alt+E` closes the audio player. Focus stays where it is.
+* The reading adjustments of UnigramPlus for messages and the chat list are available, each with its own setting. Those that leave something out of the chat list are off by default.
 * `Alt+Y`, `Alt+N`, `Alt+A` and `Alt+V` answer a call, decline or end it, mute or unmute the microphone, and turn the camera on or off. Each of them reports the action in Telegram's own wording, so it follows Telegram's display language.
 * Every command is listed in NVDA's Input Gestures dialog under "Telegram Desktop Accessibility", so any default shortcut can be reassigned or removed. Outside Telegram the assigned keystroke reaches the application unchanged.
 * Structural main-menu controls such as Profile and Accounts, unnamed composer controls, and the top-bar suggestion receive useful accessible labels. A real name supplied by Telegram is always preserved.
@@ -36,7 +40,22 @@ To choose how replies are read, open NVDA menu > Preferences > Settings, choose 
 
 `Left Arrow` does not depend on this setting. Pressing it on a message that is not a reply reports that it is not a reply. Everywhere else, such as in the message composer, `Left Arrow` works as usual.
 
+The same category has these settings:
+
+| Setting | Default | Effect |
+|---|---|---|
+| **Say the sender's name in** | In all messages | Chooses whether your own messages, received messages, both or neither say their sender. Members of a group are always named. |
+| **Say "You" instead of "Me" for your own messages** | On | Replaces Telegram's word for you as the sender. |
+| **Omit "Seen" from messages** | On | Leaves out "Seen" on your own messages. "Not seen" is still read, first. |
+| **Read the text of a message before its media details** | On | Reads the caption of a photo, video or file before its type, name and size. |
+| **Omit "Received" and "Seen" from the chat list** | Off | Leaves out these two states of the last message. "Not seen", "Sending" and "Failed" are still read. |
+| **Speak the type of chat in the chat list** | Before chat name | Reads "Group", "Channel" or "Bot" before or after the chat's name, or not at all. |
+| **Announce muted chats in the chat list** | On | Turn it off to leave out "Muted". |
+| **Omit the names of the chat list and message list when entering them** | Off | Goes straight to the focused chat or message when focus moves into either list. |
+
 If `Alt+1` cannot find a chat list or the list is empty, NVDA reports that condition. If `Alt+M` is unavailable on the current Telegram screen, NVDA reports that the main menu is not available. The call commands report that there is no incoming call, or that you are not in a call, when the matching control is not on screen. A call runs in a window of its own, so the call commands also work while the main Telegram window is in front.
+
+The other navigation and player commands also report when there is nothing to move to or nothing is playing, and `Enter` and `Backspace` report when the message cannot be replied to or edited. `Alt+4` needs the folders to be shown in the side bar.
 
 To use different keys, open NVDA menu > Preferences > Input Gestures, expand the "Telegram Desktop Accessibility" category, and add or remove a gesture for any command.
 
@@ -51,6 +70,8 @@ To use different keys, open NVDA menu > Preferences > Input Gestures, expand the
 | Shortcut | Provided by | Function |
 |---|---|---|
 | **Alt+1** | Add-on | Move focus to the chat list |
+| **Alt+2** | Add-on | Move focus to the message list |
+| **Alt+D** | Add-on | Move focus to the message input field |
 | **Ctrl+Enter** | Add-on | Open the link in the focused message, or choose one of its links |
 | **Left Arrow** | Add-on | Read the sender and text of the original message the focused reply answers |
 | **Up / Down / Page Up / Page Down** | Telegram Desktop | Navigate within a chat |
@@ -71,10 +92,18 @@ To use different keys, open NVDA menu > Preferences > Input Gestures, expand the
 | **Alt+A** | Add-on | Mute or unmute the microphone during a call |
 | **Alt+V** | Add-on | Turn the camera on or off during a call |
 
+### Voice Messages and Music
+
+| Shortcut | Provided by | Function |
+|---|---|---|
+| **Alt+S** | Add-on | Switch the playback speed of voice messages |
+| **Alt+E** | Add-on | Close the audio player |
+
 ### Folders
 
 | Shortcut | Provided by | Function |
 |---|---|---|
+| **Alt+4** | Add-on | Move focus to the selected chat folder in the side bar |
 | **Ctrl+Shift+Down** | Telegram Desktop | Move to the folder below |
 | **Ctrl+Shift+Up** | Telegram Desktop | Move to the folder above |
 | **Ctrl+1 through Ctrl+7** | Telegram Desktop | Jump directly to a folder |
@@ -84,6 +113,8 @@ To use different keys, open NVDA menu > Preferences > Input Gestures, expand the
 
 | Shortcut | Provided by | Function |
 |---|---|---|
+| **Enter** | Add-on | Reply to the focused message |
+| **Backspace** | Add-on | Edit the focused message |
 | **Ctrl+Up / Ctrl+Down** | Telegram Desktop | Reply to a message |
 | **Ctrl+Down / Esc** | Telegram Desktop | Cancel a reply |
 | **Up** | Telegram Desktop | Edit the last message sent |
@@ -162,6 +193,8 @@ Telegram's call panel builds every control as a `Ui::CallButton`, laid out as sc
 
 Telegram gives each part of a message a cell of its own, such as the sender, the message replied to, the text and the time. Since Telegram Desktop 7.5.4 every cell carries a fixed identifier, exposed as its UIA AutomationId, and holds the text of its part as its name. The add-on finds a reply by its `reply` cell alone, so replies are recognised in every display language, and a colon in a message, a sender's name or a forward source is never taken for a reply. Telegram words that cell as "In reply to {name}: {text}" and has no separate cell for the name, so the name is taken to end at the first colon: a name that has a colon itself is cut there, with the rest of it read as part of the original message. Where a translation has no colon, reading like Unigram keeps Telegram's reading. When reading like LINE MR, the original message goes before the line that opens with the text of the `delivery` cell. For `Left Arrow`, the add-on knows Telegram's translations of that wording and leaves out all but the name and the text. In a language whose wording it does not know, it reads the whole cell. Either way, no part of the original message is lost.
 
+The reading adjustments use the same identifiers, in messages and in the chat list, so nothing is guessed from the order or wording of the parts. Only "Seen" shares its cell with other states, but Telegram labels that cell "Seen" whatever the state is, so a message has been read when the text of the cell equals its label. The add-on learns the word this way for the chat list, which has no such label; until a read message has been met, it recognises the word there by Telegram's translations. The navigation and player commands find their target by the class path in its AutomationId. `Enter` and `Backspace` open the message's context menu and choose Reply or Edit by the words of the command, because the menu has no identifiers. "Reply" is learned from the label of the `reply` cell, with Telegram's translations for when that is not enough; "Edit" appears in no label, so only its translations can find it.
+
 A global plug-in owns every command and resolves this add-on's app module by its qualified owner, avoiding the shared `appModules/telegram.py` lookup when another add-on wins it. Defining the commands once, in a plug-in that is always running, is what keeps a single reassignable entry per command in NVDA's Input Gestures dialog; each command checks the foreground itself and passes its gesture on when Telegram is not in front.
 
 ## Community and Support
@@ -170,6 +203,10 @@ A global plug-in owns every command and resolves this add-on's app module by its
 * **Telegram user group**: [tdesktopnvda_group](https://t.me/tdesktopnvda_group)
 * **Source code and issue tracking**: [keyang556/tdesktopnvda](https://github.com/keyang556/tdesktopnvda)
 * **Developer contact**: [Ken Chang](https://t.me/Keyang556) <lindsay714322@gmail.com>
+
+## Credits
+
+The navigation, player, reply and edit commands and the reading adjustments were adapted from [UnigramPlus](https://github.com/Kostya-Gladkiy/UnigramPlus) by Kostya Gladkiy. The translations into languages other than Chinese and part of the Russian one come from its translators; text they had not translated is shown in English.
 
 ## Supported Versions
 

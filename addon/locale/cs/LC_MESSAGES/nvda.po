@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);\n"
+
+msgid "Move focus to chat list"
+msgstr "Přemístit fokus do seznamu konverzací"
+
+msgid "Chat list not found"
+msgstr "Seznam konverzací nenalezen"
+
+msgid "Chat list is empty"
+msgstr "Seznam konverzací je prázdný"
+
+msgid "Answer the incoming call"
+msgstr "Přijmout hovor"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Stisknout tlačítko \"Zesílit/Ztlumit mikrofon\""
+
+msgid "Turn the camera on or off during a call"
+msgstr "Stisknout tlačítko \"Povolit/Zakázat kameru\""
+
+msgid "Read the original message of the current reply"
+msgstr "Oznámit původní zprávu, na kterou bylo odpovězeno"
+
+msgid "Go to messages"
+msgstr "Přejít na zprávy"
+
+msgid "Move focus to list of chat folders"
+msgstr "Přemístit fokus do seznamu složek konverzací"
+
+msgid "Chat folder list not found"
+msgstr "Seznam složek konverzací nenalezen"
+
+msgid "Go to message input field"
+msgstr "Přejít do vstupního pole zprávy"
+
+msgid "Message input field not found"
+msgstr "Vstupní pole zprávy nenalezeno"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Zvýšit/snížit rychlost přehrávání hlasových zpráv"
+
+msgid "Nothing is playing right now"
+msgstr "Momentálně se nic nepřehrává"
+
+msgid "Close audio player"
+msgstr "Zavřít audiopřehrávač"
+
+msgid "The audio player has been closed"
+msgstr "Audiopřehrávač byl zavřen"
+
+msgid "Reply to message"
+msgstr "Odpovědět na zprávu"
+
+msgid "Edit message"
+msgstr "Upravit zprávu"
+
+msgid "You"
+msgstr "Vy"
+
+msgid "Say the sender's name in:"
+msgstr "Vyslovovat jméno odesílatele:"
+
+msgid "In all messages"
+msgstr "Ve všech zprávách"
+
+msgid "Only in sent messages"
+msgstr "Pouze v odeslaných zprávách"
+
+msgid "Only in received messages"
+msgstr "Pouze v přijatých zprávách"
+
+msgid "Do not say at all"
+msgstr "Nikdy nevyslovovat"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Vyslovovat typ konverzace v seznamu konverzací"
+
+msgid "Before chat name"
+msgstr "Před názvem konverzace"
+
+msgid "After chat name"
+msgstr "Za názvem konverzace"
+
+msgid "Do not speak chat type"
+msgstr "Nevyslovovat typ konverzace"

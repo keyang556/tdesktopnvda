@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: fa\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Move focus to chat list"
+msgstr "قرار دادن مکان نما بر روی لیست گفت و گوها."
+
+msgid "Chat list not found"
+msgstr "لیست گفت و گوها یافت نشد."
+
+msgid "Chat list is empty"
+msgstr "لیست گفت و گوها خالی است."
+
+msgid "Answer the incoming call"
+msgstr "پاسخ دادن به تماس."
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "فشار بده دکمه ی فعال/غیر فعال کردن میکروفون را."
+
+msgid "Turn the camera on or off during a call"
+msgstr "دکمه ی \"فعال/غیر فعال کردن دوربین\" را فشار بده."
+
+msgid "Read the original message of the current reply"
+msgstr "اعلام پیام اصلی، پیامی که به آن پاسخ داده شده است"
+
+msgid "Go to messages"
+msgstr "رفتن به پیام‌ها"
+
+msgid "Move focus to list of chat folders"
+msgstr "قرار دادن مکان نما بر روی لیست پوشه‌های گفتوگوها."
+
+msgid "Chat folder list not found"
+msgstr "لیست پوشه‌های گفتوگوها یافت نشد."
+
+msgid "Go to message input field"
+msgstr "رفتن به کادر ورود پیام"
+
+msgid "Message input field not found"
+msgstr "کادر ویرایش مخصوص پیام یافت نشد."
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "افزایش/کاهش سرعت پیام صوتی."
+
+msgid "Nothing is playing right now"
+msgstr "چیزی درحال پخش شدن نیست."
+
+msgid "Close audio player"
+msgstr "بستن پخش کننده ی صدا."
+
+msgid "The audio player has been closed"
+msgstr "پخش کننده ی صدا بسته شد."
+
+msgid "Reply to message"
+msgstr "پاسخ بده به پیام."
+
+msgid "Edit message"
+msgstr "پیام را ویرایش کن."
+
+msgid "You"
+msgstr "شما"
+
+msgid "Say the sender's name in:"
+msgstr "نام ارسال کننده را بگو در:"
+
+msgid "In all messages"
+msgstr "در همه ی پیامها."
+
+msgid "Only in sent messages"
+msgstr "فقط در پیامهای ارسال شده."
+
+msgid "Only in received messages"
+msgstr "فقط در پیامهای دریافت شده."
+
+msgid "Do not say at all"
+msgstr "چیزی اعلام نکن."
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "اعلام کردن نام گفتوگو در لیست گفتوگوها"
+
+msgid "Before chat name"
+msgstr "قبل از نام گفت و گو"
+
+msgid "After chat name"
+msgstr "بعد از نام گفت و گو"
+
+msgid "Do not speak chat type"
+msgstr "نوع گفتوگو را اعلام نکن."

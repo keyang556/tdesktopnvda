@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: ro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n==0 || (n!=1 && n%100>=1 && n%100<=19) ? 1 : 2);\n"
+
+msgid "Move focus to chat list"
+msgstr "Mută focalizarea pe lista chat-urilor"
+
+msgid "Chat list not found"
+msgstr "Lista chat-urilor negăsită"
+
+msgid "Chat list is empty"
+msgstr "Lista chat-urilor este goală"
+
+msgid "Answer the incoming call"
+msgstr "Răspunde la apel"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Apasă butonul \"Mute/unmute microfon\""
+
+msgid "Turn the camera on or off during a call"
+msgstr "Apasă butonul de comutare a camerei"
+
+msgid "Read the original message of the current reply"
+msgstr "Anunță mesajul original, cel la care s-a răspuns"
+
+msgid "Go to messages"
+msgstr "Mergi la mesaje"
+
+msgid "Move focus to list of chat folders"
+msgstr "Mută focalizarea la lista de foldere de chat"
+
+msgid "Chat folder list not found"
+msgstr "Folderul cu chat-urile negăsit"
+
+msgid "Go to message input field"
+msgstr "Mergi la câmpul de introducere a mesajului"
+
+msgid "Message input field not found"
+msgstr "Câmpul de introducere a mesajului nu a fost găsit"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Mărește sau micșorează viteza de redare a mesajelor vocale"
+
+msgid "Nothing is playing right now"
+msgstr "Nimic nu se redă acum"
+
+msgid "Close audio player"
+msgstr "Închide playerul audio"
+
+msgid "The audio player has been closed"
+msgstr "Playerul audio a fost închis"
+
+msgid "Reply to message"
+msgstr "Răspunde la mesaj"
+
+msgid "Edit message"
+msgstr "Editare mesaj"
+
+msgid "You"
+msgstr "Tu"
+
+msgid "Say the sender's name in:"
+msgstr "Citește numele expeditorului în:"
+
+msgid "In all messages"
+msgstr "În toate mesajele"
+
+msgid "Only in sent messages"
+msgstr "Doar în mesajele trimise"
+
+msgid "Only in received messages"
+msgstr "Doar în mesajele primite"
+
+msgid "Do not say at all"
+msgstr "Nu citi deloc"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Citește tipul chat-ului în lista chat-urilor:"
+
+msgid "Before chat name"
+msgstr "Numele înainte"
+
+msgid "After chat name"
+msgstr "Numele după"
+
+msgid "Do not speak chat type"
+msgstr "Nu enunța tipul chat-ului"

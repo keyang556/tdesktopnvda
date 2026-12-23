@@ -1,0 +1,94 @@
+# Translations by the UnigramPlus translators, taken from UnigramPlus:
+# https://github.com/Kostya-Gladkiy/UnigramPlus
+msgid ""
+msgstr ""
+"Project-Id-Version: telegramDesktop\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Move focus to chat list"
+msgstr "Odağı sohbet listesine taşı"
+
+msgid "Chat list not found"
+msgstr "Sohbet listesi bulunamadı"
+
+msgid "Chat list is empty"
+msgstr "Sohbet listesi boş"
+
+msgid "Answer the incoming call"
+msgstr "Aramayı Cevapla"
+
+msgid "Mute or unmute the microphone during a call"
+msgstr "Mikrofonu\" \"Aç/kapat düğmesine tıklayın"
+
+msgid "Turn the camera on or off during a call"
+msgstr "\"Kamerayı etkinleştir / devre dışı bırak\" düğmesine basın"
+
+msgid "Read the original message of the current reply"
+msgstr "Yanıtlanan mesajı  oku"
+
+msgid "Go to messages"
+msgstr "Mesajlara git"
+
+msgid "Move focus to list of chat folders"
+msgstr "Odağı klasör listesine taşı"
+
+msgid "Chat folder list not found"
+msgstr "Klasör listesi bulunamadı"
+
+msgid "Go to message input field"
+msgstr "Mesaj giriş alanına git"
+
+msgid "Message input field not found"
+msgstr "Mesaj giriş alanı bulunamadı"
+
+msgid "Increase/decrease the playback speed of voice messages"
+msgstr "Sesli mesaj çalma hızını hızlandırın/yavaşlatın"
+
+msgid "Nothing is playing right now"
+msgstr "Şu anda hiçbir şey oynatılmıyor"
+
+msgid "Close audio player"
+msgstr "Ses oynatıcıyı kapat"
+
+msgid "The audio player has been closed"
+msgstr "Ses oynatıcı kapatıldı"
+
+msgid "Reply to message"
+msgstr "Mesajı yanıtla"
+
+msgid "Edit message"
+msgstr "Mesajı düzenle"
+
+msgid "You"
+msgstr "Siz"
+
+msgid "Say the sender's name in:"
+msgstr "Gönderenin ismini seslendir:"
+
+msgid "In all messages"
+msgstr "Tüm mesajlarda"
+
+msgid "Only in sent messages"
+msgstr "Yalnızca gönderilen mesajlarda"
+
+msgid "Only in received messages"
+msgstr "Yalnızca alınan mesajlarda"
+
+msgid "Do not say at all"
+msgstr "Hiç seslendirme"
+
+msgid "Speak the type of chat in the chat list:"
+msgstr "Sohbet türünü seslendir:"
+
+msgid "Before chat name"
+msgstr "Sohbet adından önce"
+
+msgid "After chat name"
+msgstr "Sohbet adından sonra"
+
+msgid "Do not speak chat type"
+msgstr "Sohbet türünü seslendirme"
