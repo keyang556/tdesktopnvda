@@ -2400,6 +2400,16 @@ class VersionInformationTests(unittest.TestCase):
 			self.module._testApi.foregroundObject = foreground
 			self.assertIsNone(self.module.screenReaderModeActive())
 
+	def test_a_failed_query_inside_a_readable_window_is_not_a_state(self):
+		outdated = self._bar(_FakeUIA(role=_Role.BUTTON, className="class Ui::IconButton"))
+		window = self._window(outdated)
+		self.module._testApi.foregroundObject = window
+		for failing in (window.children[0], outdated):
+			with self.subTest(failing=failing.UIAClassName):
+				failing.failQuery = True
+				self.assertIsNone(self.module.screenReaderModeActive())
+				failing.failQuery = False
+
 	def test_versions_and_mode_are_shown_in_one_window(self):
 		for bars, mode in (((self._bar(),), "enabled"), ((), "disabled")):
 			self.module._testApi.foregroundObject = self._window(*bars)

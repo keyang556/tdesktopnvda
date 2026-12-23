@@ -2176,6 +2176,38 @@ def showMessageLinks() -> bool:
 	return True
 
 
+def _hasScreenReaderBar(window: Any) -> bool | None:
+	"""Return whether a main window shows the bar, or None if it has no body.
+
+	Unlike the shared query helpers, this lets a failed query raise, because the
+	caller must not mistake it for a search that found nothing.
+	"""
+	client: Any = _uiaHandler().clientObject
+	bodyCondition = _rttiClassCondition(client, _MAIN_WINDOW_BODY_CLASS_NAME)
+	barCondition = _rttiClassCondition(client, _WINDOW_BAR_CLASS_NAME)
+	buttonCondition = _propertyCondition(
+		client,
+		UIAHandler.UIA_ControlTypePropertyId,
+		UIAHandler.UIA_ButtonControlTypeId,
+	)
+
+	def findAll(element: Any, scope: int, condition: Any) -> list[Any]:
+		found = element.FindAll(scope, condition)
+		# A NULL array is how a provider may say that there is no match.
+		return [found.GetElement(index) for index in range(found.Length)] if found else []
+
+	bodies = findAll(window, UIAHandler.TreeScope_Children, bodyCondition)
+	if not bodies:
+		return None
+	# Telegram's warning about an outdated system is a bar of the same class,
+	# but only that one has a button that UIA can see.
+	return any(
+		not findAll(bar, UIAHandler.TreeScope_Subtree, buttonCondition)
+		for body in bodies
+		for bar in findAll(body, UIAHandler.TreeScope_Children, barCondition)
+	)
+
+
 def screenReaderModeActive() -> bool | None:
 	"""Return whether Telegram works in its screen reader mode, or None if unreadable.
 
@@ -2189,26 +2221,12 @@ def screenReaderModeActive() -> bool | None:
 		if element is None or _rawNormalizedClassName(element) != _MAIN_WINDOW_CLASS_NAME:
 			continue
 		try:
-			client: Any = _uiaHandler().clientObject
-			bodyCondition = _rttiClassCondition(client, _MAIN_WINDOW_BODY_CLASS_NAME)
-			barCondition = _rttiClassCondition(client, _WINDOW_BAR_CLASS_NAME)
-			buttonCondition = _propertyCondition(
-				client,
-				UIAHandler.UIA_ControlTypePropertyId,
-				UIAHandler.UIA_ButtonControlTypeId,
-			)
+			active = _hasScreenReaderBar(element)
 		except Exception:
-			return None
-		bodies = _findAllElements(element, UIAHandler.TreeScope_Children, [bodyCondition])
-		if not bodies:
+			log.debugWarning("Telegram's screen reader bar could not be looked up", exc_info=True)
 			continue
-		# Telegram's warning about an outdated system is a bar of the same class,
-		# but only that one has a button that UIA can see.
-		return any(
-			_findFirstElement(bar, UIAHandler.TreeScope_Subtree, [buttonCondition], useCache=False) is None
-			for body in bodies
-			for bar in _findAllElements(body, UIAHandler.TreeScope_Children, [barCondition])
-		)
+		if active is not None:
+			return active
 	return None
 
 
