@@ -17,7 +17,6 @@ _CONTROL_TYPE = "controlType"
 _IS_OFFSCREEN = "isOffscreen"
 _IS_SELECTED = "isSelected"
 _NAME = "name"
-_VALUE = "value"
 
 _BUTTON_CONTROL = "buttonControl"
 _LIST_CONTROL = "listControl"
@@ -98,12 +97,6 @@ class _FakeClient:
 	def CompareElements(self, left, right):
 		return left is right
 
-	def CreateTrueCondition(self):
-		return _FakeCondition(lambda element: True)
-
-	def CreateCacheRequest(self):
-		return types.SimpleNamespace(AddProperty=lambda propertyId: None)
-
 
 class _FakeInvokePattern:
 	def __init__(self, element):
@@ -148,11 +141,9 @@ class _FakeUIA:
 		failQuery=False,
 		failAction=False,
 		failFocus=False,
-		value="",
 	):
 		self.role = role
 		self.name = name
-		self.value = value
 		self.providerName = name if providerName is None else providerName
 		self.UIAClassName = className
 		self.UIAAutomationId = automationId
@@ -194,7 +185,6 @@ class _FakeUIA:
 			_IS_OFFSCREEN: self.isOffscreen,
 			_IS_SELECTED: _State.SELECTED in self.states,
 			_NAME: self.providerName,
-			_VALUE: self.value,
 		}
 		return values.get(propertyId)
 
@@ -242,13 +232,7 @@ class _FakeUIA:
 			raise AssertionError(f"unexpected tree scope: {scope}")
 		return _FakeElementArray([node for node in nodes if condition.matches(node)])
 
-	def FindAllBuildCache(self, scope, condition, cacheRequest):
-		return self.FindAll(scope, condition)
-
 	def GetCurrentPropertyValue(self, propertyId):
-		return self.propertyValue(propertyId)
-
-	def GetCachedPropertyValue(self, propertyId):
 		return self.propertyValue(propertyId)
 
 	def GetCurrentPattern(self, patternId):
@@ -305,7 +289,6 @@ def _loadTelegramModule(*, injectTranslation=True):
 	uiaHandler.UIA_IsOffscreenPropertyId = _IS_OFFSCREEN
 	uiaHandler.UIA_SelectionItemIsSelectedPropertyId = _IS_SELECTED
 	uiaHandler.UIA_NamePropertyId = _NAME
-	uiaHandler.UIA_ValueValuePropertyId = _VALUE
 	uiaHandler.UIA_ButtonControlTypeId = _BUTTON_CONTROL
 	uiaHandler.UIA_ListControlTypeId = _LIST_CONTROL
 	uiaHandler.UIA_ListItemControlTypeId = _LIST_ITEM_CONTROL
@@ -1363,15 +1346,15 @@ def _describedMessageRow(name, cells, listId=_CHAT_VIEW_LIST_ID):
 	"""Build a message row as history_inner_widget_accessibility.cpp describes it.
 
 	``name`` is the row's whole description, one line per part of the message,
-	and ``cells`` holds one (column title, value) pair per part, in Telegram's
-	column order. The column titles are translated, so the add-on never reads
-	them; these English ones only make the tests readable.
+	and ``cells`` holds one (identifier, text) pair per part, in Telegram's
+	column order. Since Telegram 7.5.4 the identifier is the cell's AutomationId
+	and the text is its name; the translated column title is its description.
 	"""
 	row = _FakeUIA(
 		role=_Role.LISTITEM,
 		name=name,
 		automationId=listId,
-		children=[_FakeUIA(name=title, value=value) for title, value in cells],
+		children=[_FakeUIA(automationId=identifier, name=text) for identifier, text in cells],
 	)
 	_FakeUIA(role=_Role.LIST, automationId=listId, children=[row])
 	return row
@@ -1380,11 +1363,11 @@ def _describedMessageRow(name, cells, listId=_CHAT_VIEW_LIST_ID):
 # A received reply, as Telegram describes it and its cells.
 _RECEIVED_REPLY_NAME = "Alice\nIn reply to Bob: Meet at 10:30?\nSounds good\nReceived at 2:55 PM"
 _RECEIVED_REPLY_CELLS = [
-	("Sender", "Alice"),
-	("Reply", "In reply to Bob: Meet at 10:30?"),
-	("Message", "Sounds good"),
-	("Delivery", "Received"),
-	("Time", "at 2:55 PM"),
+	("sender", "Alice"),
+	("reply", "In reply to Bob: Meet at 10:30?"),
+	("message", "Sounds good"),
+	("delivery", "Received"),
+	("time", "at 2:55 PM"),
 ]
 
 
@@ -1405,23 +1388,60 @@ class TelegramReplyReadingTests(unittest.TestCase):
 
 		self.assertEqual(self._spokenName(row), "Alice\nIn reply to Bob\nSounds good\nReceived at 2:55 PM")
 
-	def test_left_arrow_reads_the_quote_in_telegrams_own_words(self):
+	def test_left_arrow_reads_the_name_and_the_original_message(self):
 		self.assertTrue(self._leftArrow(_describedMessageRow(_RECEIVED_REPLY_NAME, _RECEIVED_REPLY_CELLS)))
-		self.assertEqual(self.module._testUi.messages, ["In reply to Bob: Meet at 10:30?"])
+		self.assertEqual(self.module._testUi.messages, ["Bob: Meet at 10:30?"])
 
 	def test_the_reply_is_found_whatever_telegrams_display_language(self):
 		row = _describedMessageRow(
 			"愛麗絲\n回覆 小明：明天見\n好\n已接收 下午 2:55",
 			[
-				("傳送者", "愛麗絲"),
-				("回覆", "回覆 小明：明天見"),
-				("訊息", "好"),
-				("傳送狀態", "已接收"),
-				("時間", "下午 2:55"),
+				("sender", "愛麗絲"),
+				("reply", "回覆 小明：明天見"),
+				("message", "好"),
+				("delivery", "已接收"),
+				("time", "下午 2:55"),
 			],
 		)
 
 		self.assertEqual(self._spokenName(row), "愛麗絲\n回覆 小明\n好\n已接收 下午 2:55")
+		self.assertTrue(self._leftArrow(row))
+		self.assertEqual(self.module._testUi.messages, ["小明: 明天見"])
+
+	def test_left_arrow_reads_the_name_alone_in_every_known_language(self):
+		for wording in self.module._REPLY_WORDINGS:
+			with self.subTest(wording=wording):
+				self.module._testUi.messages.clear()
+				reply = wording.format(name="Bob Lee", text="Meet at 10:30: room 2\nOK?")
+				row = _describedMessageRow(
+					f"Alice\n{reply}\nHi\nReceived at 2:55 PM",
+					[("sender", "Alice"), ("reply", reply), ("message", "Hi"), ("delivery", "Received")],
+				)
+
+				self.assertTrue(self._leftArrow(row))
+				self.assertEqual(self.module._testUi.messages, ["Bob Lee: Meet at 10:30: room 2\nOK?"])
+
+	def test_left_arrow_keeps_telegrams_wording_in_an_unknown_language(self):
+		reply = "Responde al Bob: saluton"
+		row = _describedMessageRow(f"Alice\n{reply}\nHi", [("sender", "Alice"), ("reply", reply)])
+
+		self.assertTrue(self._leftArrow(row))
+		self.assertEqual(self.module._testUi.messages, [reply])
+
+	def test_an_original_without_text_is_read_as_whose_it_is(self):
+		row = _describedMessageRow(
+			"Alice\nIn reply to Bob: \nThanks\nReceived at 2:55 PM",
+			[
+				("sender", "Alice"),
+				("reply", "In reply to Bob: "),
+				("message", "Thanks"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+			],
+		)
+
+		self.assertTrue(self._leftArrow(row))
+		self.assertEqual(self.module._testUi.messages, ["Bob:"])
 
 	def test_a_sent_reply_keeps_its_read_state_and_sender(self):
 		for readState in ("Seen", "Not seen"):
@@ -1429,12 +1449,12 @@ class TelegramReplyReadingTests(unittest.TestCase):
 				row = _describedMessageRow(
 					f"{readState}\nMe\nIn reply to Bob: Lunch?\nSure\nSent at 2:55 PM",
 					[
-						("Seen", readState),
-						("Sender", "Me"),
-						("Reply", "In reply to Bob: Lunch?"),
-						("Message", "Sure"),
-						("Delivery", "Sent"),
-						("Time", "at 2:55 PM"),
+						("seen", readState),
+						("sender", "Me"),
+						("reply", "In reply to Bob: Lunch?"),
+						("message", "Sure"),
+						("delivery", "Sent"),
+						("time", "at 2:55 PM"),
 					],
 				)
 
@@ -1446,60 +1466,80 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		row = _describedMessageRow(
 			"Alice\nIn reply to Bob: first line\nsecond line\nAgreed\nReceived at 2:55 PM",
 			[
-				("Sender", "Alice"),
-				("Reply", "In reply to Bob: first line\nsecond line"),
-				("Message", "Agreed"),
-				("Delivery", "Received"),
-				("Time", "at 2:55 PM"),
+				("sender", "Alice"),
+				("reply", "In reply to Bob: first line\nsecond line"),
+				("message", "Agreed"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
 			],
 		)
 
 		self.assertEqual(self._spokenName(row), "Alice\nIn reply to Bob\nAgreed\nReceived at 2:55 PM")
 		self.assertTrue(self._leftArrow(row))
-		self.assertEqual(self.module._testUi.messages, ["In reply to Bob: first line\nsecond line"])
+		self.assertEqual(self.module._testUi.messages, ["Bob: first line\nsecond line"])
+
+	def test_left_arrow_reads_a_long_quote_to_its_end(self):
+		# Telegram puts the whole text or caption of the quoted message in the
+		# cell, up to its 4096 character limit, so none of it may be dropped.
+		quote = "Photo, " + "\n".join(f"line {number}: details" for number in range(200))
+		reply = f"In reply to Bob: {quote}"
+		row = _describedMessageRow(
+			f"Alice\n{reply}\nOK\nReceived at 2:55 PM",
+			[
+				("sender", "Alice"),
+				("reply", reply),
+				("message", "OK"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+			],
+		)
+
+		self.assertEqual(self._spokenName(row), "Alice\nIn reply to Bob\nOK\nReceived at 2:55 PM")
+		self.assertTrue(self._leftArrow(row))
+		self.assertEqual(self.module._testUi.messages, [f"Bob: {quote}"])
 
 	def test_a_colon_in_the_quote_does_not_cut_the_name(self):
 		row = _describedMessageRow(
 			"Alice\nIn reply to Bob: Meet at 10:30: room 2\nOK\nReceived at 2:55 PM",
 			[
-				("Sender", "Alice"),
-				("Reply", "In reply to Bob: Meet at 10:30: room 2"),
-				("Message", "OK"),
-				("Delivery", "Received"),
-				("Time", "at 2:55 PM"),
+				("sender", "Alice"),
+				("reply", "In reply to Bob: Meet at 10:30: room 2"),
+				("message", "OK"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
 			],
 		)
 
 		self.assertEqual(self._spokenName(row), "Alice\nIn reply to Bob\nOK\nReceived at 2:55 PM")
 
-	def test_left_arrow_reads_the_whole_line_when_the_name_has_a_colon(self):
+	def test_left_arrow_loses_nothing_when_the_name_has_a_colon(self):
 		# The line alone cannot tell where a name with a colon ends: the spoken
-		# name stops at its first colon, so Left Arrow must still give it all.
+		# name stops at its first colon, but Left Arrow must give all of it.
 		row = _describedMessageRow(
 			"Alice\nIn reply to Re: Bob: hello\nOK\nReceived at 2:55 PM",
 			[
-				("Sender", "Alice"),
-				("Reply", "In reply to Re: Bob: hello"),
-				("Message", "OK"),
-				("Delivery", "Received"),
-				("Time", "at 2:55 PM"),
+				("sender", "Alice"),
+				("reply", "In reply to Re: Bob: hello"),
+				("message", "OK"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
 			],
 		)
 
 		self.assertEqual(self._spokenName(row), "Alice\nIn reply to Re\nOK\nReceived at 2:55 PM")
 		self.assertTrue(self._leftArrow(row))
-		self.assertEqual(self.module._testUi.messages, ["In reply to Re: Bob: hello"])
+		self.assertEqual(self.module._testUi.messages, ["Re: Bob: hello"])
 
 	def test_a_reply_with_media_is_shortened(self):
 		row = _describedMessageRow(
 			"Alice\nIn reply to Bob: Where?\nPhoto, 1280x720\nReceived at 2:55 PM",
 			[
-				("Sender", "Alice"),
-				("Reply", "In reply to Bob: Where?"),
-				("Media type", "Photo"),
-				("Dimensions", "1280x720"),
-				("Delivery", "Received"),
-				("Time", "at 2:55 PM"),
+				("sender", "Alice"),
+				("reply", "In reply to Bob: Where?"),
+				("media_type", "Photo"),
+				("dimensions", "1280x720"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
 			],
 		)
 
@@ -1511,11 +1551,11 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		row = _describedMessageRow(
 			"Alice\nNote: bring snacks\nReceived at 2:55 PM\nReactions: 👍",
 			[
-				("Sender", "Alice"),
-				("Message", "Note: bring snacks"),
-				("Delivery", "Received"),
-				("Time", "at 2:55 PM"),
-				("Reactions", "👍"),
+				("sender", "Alice"),
+				("message", "Note: bring snacks"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+				("reactions", "👍"),
 			],
 		)
 
@@ -1535,13 +1575,13 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		row = _describedMessageRow(
 			name,
 			[
-				("Sender", "Alice"),
-				("Media type", "Read: https://example.com"),
-				("Message", "Read: https://example.com"),
-				("Delivery", "Received"),
-				("Time", "at 2:55 PM"),
-				("Web site", "Example"),
-				("Web title", "Example Domain"),
+				("sender", "Alice"),
+				("media_type", "Read: https://example.com"),
+				("message", "Read: https://example.com"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+				("website", "Example"),
+				("web_title", "Example Domain"),
 			],
 		)
 
@@ -1551,7 +1591,7 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		name = "Re: Alice\nhello\nReceived at 2:55 PM"
 		row = _describedMessageRow(
 			name,
-			[("Sender", "Re: Alice"), ("Message", "hello"), ("Delivery", "Received"), ("Time", "at 2:55 PM")],
+			[("sender", "Re: Alice"), ("message", "hello"), ("delivery", "Received"), ("time", "at 2:55 PM")],
 		)
 
 		self.assertEqual(self._spokenName(row), name)
@@ -1561,31 +1601,156 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		row = _describedMessageRow(
 			name,
 			[
-				("Sender", "Alice"),
-				("Forward", "Forwarded from News"),
-				("Message", "Headline: rain"),
-				("Delivery", "Received"),
-				("Time", "at 2:55 PM"),
-				("Forward date", "11/1/26 9:00 AM"),
+				("sender", "Alice"),
+				("forward", "Forwarded from News"),
+				("message", "Headline: rain"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+				("forward_date", "11/1/26 9:00 AM"),
 			],
 		)
 
 		self.assertEqual(self._spokenName(row), name)
+
+	def test_a_forward_source_with_a_colon_is_not_a_reply(self):
+		name = "Alice\nForwarded from News: Local\nRain today\nReceived at 2:55 PM"
+		row = _describedMessageRow(
+			name,
+			[
+				("sender", "Alice"),
+				("forward", "Forwarded from News: Local"),
+				("message", "Rain today"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+			],
+		)
+
+		self.assertEqual(self._spokenName(row), name)
+		self.assertTrue(self._leftArrow(row))
+		self.assertEqual(self.module._testUi.messages, ["Not a reply"])
+
+	def test_a_reply_worded_without_a_colon_is_read_in_full(self):
+		name = "Alice\nBob wrote hello\nHi\nReceived at 2:55 PM"
+		row = _describedMessageRow(
+			name,
+			[
+				("sender", "Alice"),
+				("reply", "Bob wrote hello"),
+				("message", "Hi"),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+			],
+		)
+
+		self.assertEqual(self._spokenName(row), name)
+		self.assertTrue(self._leftArrow(row))
+		self.assertEqual(self.module._testUi.messages, ["Bob wrote hello"])
+
+	def test_a_message_repeating_its_reply_line_keeps_its_own_text(self):
+		line = "In reply to Bob: hi"
+		row = _describedMessageRow(
+			f"Alice\n{line}\n{line}\nReceived at 2:55 PM",
+			[
+				("sender", "Alice"),
+				("reply", line),
+				("message", line),
+				("delivery", "Received"),
+				("time", "at 2:55 PM"),
+			],
+		)
+
+		self.assertEqual(self._spokenName(row), f"Alice\nIn reply to Bob\n{line}\nReceived at 2:55 PM")
 
 	def test_without_cells_the_message_is_read_in_full(self):
 		row = _describedMessageRow(_RECEIVED_REPLY_NAME, [])
 
 		self.assertEqual(self._spokenName(row), _RECEIVED_REPLY_NAME)
 
-	def test_turning_the_setting_off_restores_telegrams_reading(self):
-		self.module._testConfig.conf = {"telegramDesktop": {"omitReplyQuote": False}}
+	def _readReplies(self, reading):
+		self.module._testConfig.conf = {"telegramDesktop": {"replyReading": reading}}
+
+	def test_telegrams_default_reading_is_left_unchanged(self):
+		self._readReplies("telegram")
 		row = _describedMessageRow(_RECEIVED_REPLY_NAME, _RECEIVED_REPLY_CELLS)
-		self.module._testApi.focusObject = row
 
 		self.assertEqual(self._spokenName(row), _RECEIVED_REPLY_NAME)
-		self.assertFalse(self.module.canReportReplyQuote())
-		self.assertFalse(self.module.reportReplyQuote())
-		self.assertEqual(self.module._testUi.messages, [])
+
+	def test_like_line_mr_the_original_follows_the_reply(self):
+		self._readReplies("lineMR")
+		row = _describedMessageRow(_RECEIVED_REPLY_NAME, _RECEIVED_REPLY_CELLS)
+
+		self.assertEqual(
+			self._spokenName(row),
+			"Alice\nIn reply to Bob\nSounds good\nOriginal message: Meet at 10:30?\nReceived at 2:55 PM",
+		)
+
+	def test_like_line_mr_the_original_comes_before_time_and_reactions(self):
+		# A line of the reply that opens like Telegram's status line is not it.
+		self._readReplies("lineMR")
+		row = _describedMessageRow(
+			"Seen\nMe\nIn reply to Bob: a\nb\nSent it\nSent by mail\nSent edited at 2:55 PM\nReactions: 👍",
+			[
+				("seen", "Seen"),
+				("sender", "Me"),
+				("reply", "In reply to Bob: a\nb"),
+				("message", "Sent it\nSent by mail"),
+				("delivery", "Sent"),
+				("edited", "edited"),
+				("time", "at 2:55 PM"),
+				("reactions", "👍"),
+			],
+		)
+
+		self.assertEqual(
+			self._spokenName(row),
+			"Seen\nMe\nIn reply to Bob\nSent it\nSent by mail\nOriginal message: a\nb"
+			"\nSent edited at 2:55 PM\nReactions: 👍",
+		)
+
+	def test_like_line_mr_a_reply_worded_without_a_colon_loses_nothing(self):
+		self._readReplies("lineMR")
+		row = _describedMessageRow(
+			"Alice\nBob wrote hello\nHi\nReceived at 2:55 PM",
+			[("sender", "Alice"), ("reply", "Bob wrote hello"), ("message", "Hi"), ("delivery", "Received")],
+		)
+
+		self.assertEqual(
+			self._spokenName(row), "Alice\nHi\nOriginal message: Bob wrote hello\nReceived at 2:55 PM"
+		)
+
+	def test_like_line_mr_an_original_without_text_is_not_mentioned(self):
+		self._readReplies("lineMR")
+		row = _describedMessageRow(
+			"Alice\nIn reply to Bob: \nThanks\nReceived at 2:55 PM",
+			[
+				("sender", "Alice"),
+				("reply", "In reply to Bob: "),
+				("message", "Thanks"),
+				("delivery", "Received"),
+			],
+		)
+
+		self.assertEqual(self._spokenName(row), "Alice\nIn reply to Bob\nThanks\nReceived at 2:55 PM")
+
+	def test_like_line_mr_a_message_that_is_not_a_reply_is_unchanged(self):
+		self._readReplies("lineMR")
+		name = "Alice\nNote: bring snacks\nReceived at 2:55 PM"
+		row = _describedMessageRow(
+			name, [("sender", "Alice"), ("message", "Note: bring snacks"), ("delivery", "Received")]
+		)
+
+		self.assertEqual(self._spokenName(row), name)
+
+	def test_left_arrow_reads_the_original_however_replies_are_read(self):
+		for reading in ("telegram", "unigram", "lineMR"):
+			with self.subTest(reading=reading):
+				self._readReplies(reading)
+				self.module._testUi.messages.clear()
+
+				self.assertTrue(
+					self._leftArrow(_describedMessageRow(_RECEIVED_REPLY_NAME, _RECEIVED_REPLY_CELLS))
+				)
+				self.assertEqual(self.module._testUi.messages, ["Bob: Meet at 10:30?"])
 
 	def test_left_arrow_is_left_to_nvda_away_from_messages(self):
 		for focus in (
@@ -1602,7 +1767,7 @@ class TelegramReplyReadingTests(unittest.TestCase):
 		row = _describedMessageRow(_RECEIVED_REPLY_NAME, _RECEIVED_REPLY_CELLS, _CLASSIC_HISTORY_LIST_ID)
 
 		self.assertTrue(self._leftArrow(row))
-		self.assertEqual(self.module._testUi.messages, ["In reply to Bob: Meet at 10:30?"])
+		self.assertEqual(self.module._testUi.messages, ["Bob: Meet at 10:30?"])
 
 	def test_a_chat_list_row_is_never_shortened(self):
 		name = "Bob\nAlice: In reply to Bob: hi"

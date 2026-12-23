@@ -155,17 +155,32 @@ class TelegramSettingsPanel(SettingsPanel):
 
 	def makeSettings(self, settingsSizer: wx.BoxSizer) -> None:
 		helper = guiHelper.BoxSizerHelper(self, sizer=settingsSizer)
-		self.omitReplyQuoteCheckBox: wx.CheckBox = helper.addItem(
-			wx.CheckBox(
-				self,
-				# Translators: A setting in the Telegram Desktop Accessibility category of NVDA's Settings.
-				label=_("Read replies without the &quoted message (press Left Arrow to hear it)"),
-			),
+		self._replyReadings: tuple[str, ...] = (
+			_telegramModule.REPLY_READING_TELEGRAM,
+			_telegramModule.REPLY_READING_UNIGRAM,
+			_telegramModule.REPLY_READING_LINE_MR,
 		)
-		self.omitReplyQuoteCheckBox.SetValue(_addonConfig()[_telegramModule.OMIT_REPLY_QUOTE])
+		self.replyReadingChoice: wx.Choice = helper.addLabeledControl(
+			# Translators: A setting in the Telegram Desktop Accessibility category of NVDA's Settings.
+			_("Read &replies:"),
+			wx.Choice,
+			choices=[
+				# Translators: A way to read replies: Telegram's own, which this add-on leaves as it is.
+				_("Telegram's default (unchanged)"),
+				# Translators: A way to read replies, without the message they answer.
+				_("Like Unigram: the reply only"),
+				# Translators: A way to read replies, followed by the message they answer.
+				_("Like LINE MR: the reply, then the original message"),
+			],
+		)
+		self.replyReadingChoice.SetSelection(
+			self._replyReadings.index(_addonConfig()[_telegramModule.REPLY_READING]),
+		)
 
 	def onSave(self) -> None:
-		_addonConfig()[_telegramModule.OMIT_REPLY_QUOTE] = self.omitReplyQuoteCheckBox.GetValue()
+		_addonConfig()[_telegramModule.REPLY_READING] = self._replyReadings[
+			self.replyReadingChoice.GetSelection()
+		]
 
 
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
@@ -295,12 +310,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			_passGestureToApplication(gesture)
 
 	@script(
-		# Translators: The description of a command that reads the message a Telegram reply quotes.
-		description=_("Read the quoted message of the current reply"),
+		# Translators: The description of a command that reads the message a Telegram reply answers.
+		description=_("Read the original message of the current reply"),
 		gesture="kb:leftArrow",
 	)
 	def script_reportReplyQuote(self, gesture: "inputCore.InputGesture") -> None:
-		# Telegram does nothing with Left Arrow on a message. Off a message, or
-		# with the setting off, the key is NVDA's again.
+		# Telegram does nothing with Left Arrow on a message. Off a message, the
+		# key is NVDA's again.
 		if not _telegramIsInForeground() or not _telegramModule.reportReplyQuote():
 			_runNVDACommandInstead(self, gesture)

@@ -32,25 +32,26 @@ class _FakeConfig(dict):
 		return self[section]
 
 
-class _FakeCheckBox:
-	def __init__(self, parent, label):
-		self.label = label
-		self.value = None
+class _FakeChoice:
+	def __init__(self, parent, choices):
+		self.choices = choices
+		self.selection = -1
 
-	def SetValue(self, value):
-		self.value = value
+	def SetSelection(self, selection):
+		self.selection = selection
 
-	def GetValue(self):
-		return self.value
+	def GetSelection(self):
+		return self.selection
 
 
 class _FakeSizerHelper:
 	def __init__(self, parent, sizer):
 		self.items = []
 
-	def addItem(self, item):
-		self.items.append(item)
-		return item
+	def addLabeledControl(self, label, controlClass, **kwargs):
+		control = controlClass(None, **kwargs)
+		self.items.append((label, control))
+		return control
 
 
 class _FakeObject:
@@ -102,9 +103,12 @@ def _loadGlobalPluginModule():
 	)[1]
 	telegramModule._cleanTelegramControlName = lambda obj: setattr(obj, "name", "cleaned")
 	telegramModule.CONFIG_SECTION = "telegramDesktop"
-	telegramModule.OMIT_REPLY_QUOTE = "omitReplyQuote"
-	telegramModule.CONFIG_SPEC = {"omitReplyQuote": "boolean(default=True)"}
-	# Whether focus is on a message and the reply setting is on, so Left Arrow is the add-on's.
+	telegramModule.REPLY_READING = "replyReading"
+	telegramModule.REPLY_READING_TELEGRAM = "telegram"
+	telegramModule.REPLY_READING_UNIGRAM = "unigram"
+	telegramModule.REPLY_READING_LINE_MR = "lineMR"
+	telegramModule.CONFIG_SPEC = {"replyReading": "the spec"}
+	# Whether focus is on a message, so Left Arrow is the add-on's.
 	telegramModule.replyQuoteApplies = True
 	telegramModule.canReportReplyQuote = lambda: telegramModule.replyQuoteApplies
 	telegramModule.reportReplyQuote = lambda: (
@@ -170,7 +174,7 @@ def _loadGlobalPluginModule():
 	gui.settingsDialogs = settingsDialogs
 
 	wx = types.ModuleType("wx")
-	wx.CheckBox = _FakeCheckBox
+	wx.Choice = _FakeChoice
 	wx.BoxSizer = object
 
 	stubs = {
@@ -292,7 +296,7 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		self.assertEqual(self.module.GlobalPlugin.script_reportReplyQuote.gestures, ["kb:leftArrow"])
 		self.assertEqual(
 			self.module.GlobalPlugin.script_reportReplyQuote.__doc__,
-			"Read the quoted message of the current reply",
+			"Read the original message of the current reply",
 		)
 
 	def test_left_arrow_on_a_message_reads_the_quote(self):
@@ -360,7 +364,7 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 	def test_reply_setting_is_registered_with_nvda(self):
 		self.assertEqual(
 			self.module._testConfig.conf.spec["telegramDesktop"],
-			{"omitReplyQuote": "boolean(default=True)"},
+			{"replyReading": "the spec"},
 		)
 
 	def test_settings_panel_is_offered_while_the_plugin_runs(self):
@@ -373,15 +377,20 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 
 	def test_settings_panel_shows_and_saves_the_reply_setting(self):
 		section = self.module._testConfig.conf["telegramDesktop"]
-		section["omitReplyQuote"] = True
-		panel = self.module.TelegramSettingsPanel()
+		readings = ("telegram", "unigram", "lineMR")
+		for before, reading in enumerate(readings):
+			with self.subTest(reading=reading):
+				section["replyReading"] = reading
+				panel = self.module.TelegramSettingsPanel()
 
-		panel.makeSettings(None)
-		self.assertTrue(panel.omitReplyQuoteCheckBox.GetValue())
-		panel.omitReplyQuoteCheckBox.SetValue(False)
-		panel.onSave()
+				panel.makeSettings(None)
+				self.assertEqual(len(panel.replyReadingChoice.choices), len(readings))
+				self.assertEqual(panel.replyReadingChoice.GetSelection(), before)
+				after = (before + 1) % len(readings)
+				panel.replyReadingChoice.SetSelection(after)
+				panel.onSave()
 
-		self.assertIs(section["omitReplyQuote"], False)
+				self.assertEqual(section["replyReading"], readings[after])
 		self.assertEqual(self.module.TelegramSettingsPanel.title, ADDON_SUMMARY)
 
 	def test_commands_forward_to_this_addons_qualified_app_module(self):
