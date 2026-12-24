@@ -1509,6 +1509,14 @@ def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False
 	done(_invokeElement(element))
 
 
+def _hasLeftButton(button: Any) -> bool:
+	"""Return whether the user has moved the focus on from a button that was pressed.
+
+	UI Automation presses it at once, which leaves no time for that.
+	"""
+	return False
+
+
 def _pressTakesFocus(obj: object) -> bool:
 	"""Return whether obj has the focus only for a command to press it."""
 	return False
@@ -1840,6 +1848,7 @@ def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
 	"""
 	global _quietPress
 	focus = _uiaElement(_focusObject())
+	window = _foregroundObject()
 	last = _quietPress
 	if (
 		last is not None
@@ -1857,10 +1866,13 @@ def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
 			# Translators: Reported when neither a voice message nor music is playing in Telegram.
 			ui.message(_("Nothing is playing right now"))
 			return
-		_quietPress = _QuietPress(button, focus, time.monotonic() + _QUIET_PRESS_SECONDS)
 		text = announcement()
-		if focus is not None:
-			_setElementFocus(focus)
+		if _hasLeftButton(button) or _foregroundObject() != window:
+			_quietPress = None
+		else:
+			_quietPress = _QuietPress(button, focus, time.monotonic() + _QUIET_PRESS_SECONDS)
+			if focus is not None:
+				_setElementFocus(focus)
 		if text:
 			ui.message(text)
 
@@ -2224,8 +2236,13 @@ def _showMessageFile(message: Any) -> None:
 		if isDownloading:
 			# Translators: Reported when the file of a Telegram message is still being downloaded.
 			ui.message(_("Still downloading"))
-		else:
+		elif _hasUIA:
 			_saveMessage(message)
+		else:
+			# Linux does not tell the classic view, whose menu never has this command,
+			# from the new one, so the file can have been downloaded already.
+			# Translators: Reported on Linux when Telegram does not offer to show a file in its folder.
+			ui.message(_("Telegram cannot show this file. Press Control+S to download it"))
 
 	_openMessageMenu(message.processID, choose, done)
 
@@ -3241,6 +3258,7 @@ if not _hasUIA:
 		_hasDeviceSelectionCorner,
 		_isChatRow,
 		_isDeviceSelectionCorner,
+		_hasLeftButton,
 		_isInForegroundWindow,
 		_isMessageRow,
 		_isNamedList,

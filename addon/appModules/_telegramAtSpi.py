@@ -32,8 +32,8 @@ _MAX_PARENT_STEPS = 16
 _PRESS_POLL_MS = 20
 # Two seconds, as the keys of the command itself have to be released first.
 _PRESS_POLLS = 100
-# The time Telegram gets to take a key before the focus may move on.
-_KEY_MS = 200
+# Telegram gets 200 ms to take a key before the focus may move on.
+_KEY_POLLS = 10
 _MODIFIER_KEYS = (
 	winUser.VK_SHIFT,
 	winUser.VK_CONTROL,
@@ -271,6 +271,11 @@ def _activateWindow(window: Any) -> bool:
 	return False
 
 
+def _hasLeftButton(button: Any) -> bool:
+	"""Return whether the user has moved the focus on from a button that was pressed."""
+	return _isShowing(button) and "focused" not in _atspiStates(button)
+
+
 def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False) -> None:
 	"""Press a control, and call done with whether that succeeded.
 
@@ -353,12 +358,21 @@ def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False
 			winUser.getKeyState(key) & 0x8000 for key in _MODIFIER_KEYS
 		):
 			KeyboardInputGesture.fromName("space").send()
-			core.callLater(_KEY_MS, finish, True)
+			awaitKey(_KEY_POLLS)
 		elif remaining > 1:
 			# Once its window is in front, the user leaving it ends this.
 			core.callLater(_PRESS_POLL_MS, poll, remaining - 1, 0)
 		else:
 			finish(False)
+
+	def awaitKey(remaining: int) -> None:
+		if _lastPress is not press:
+			return
+		if remaining and _isShowing(element) and "focused" in _atspiStates(element):
+			core.callLater(_PRESS_POLL_MS, awaitKey, remaining - 1)
+		else:
+			# The button is gone, as that of a closed player, or the user has moved on.
+			finish(True)
 
 	core.callLater(_PRESS_POLL_MS, poll, _PRESS_POLLS, _WINDOW_POLLS if previous is not None else 0)
 
