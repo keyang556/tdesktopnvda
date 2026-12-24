@@ -11,6 +11,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator
+from difflib import SequenceMatcher
 from typing import Any, NamedTuple, cast
 
 import addonHandler
@@ -2506,18 +2507,13 @@ def _spokenRowName(obj: object, name: str) -> str:
 class _WatchedMessages(NamedTuple):
 	"""The end of the open chat, as it was when it was last looked at."""
 
+	window: Any
 	messageList: Any
-	count: int
 	keys: tuple[str, ...]
 
 
 _watchedMessages: _WatchedMessages | None = None
 _messageWatch: object | None = None
-
-
-def _messageCount(messageList: Any) -> int:
-	"""Return the number of rows in a message list, or -1 where that is not cheap to know."""
-	return -1
 
 
 def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
@@ -2542,7 +2538,8 @@ def _messageObject(row: Any) -> Any:
 
 def _messageKey(name: str) -> str:
 	"""Return what tells a message from the others, without its read state, which changes."""
-	return name.partition("\n")[2] or name
+	state, _separator, rest = name.partition("\n")
+	return rest if rest and (state in _NOT_SEEN_TEXTS or _isSeenText(state)) else name
 
 
 def _isOwnMessage(message: Any, name: str) -> bool:
@@ -2551,24 +2548,21 @@ def _isOwnMessage(message: Any, name: str) -> bool:
 	return state in _NOT_SEEN_TEXTS or _isSeenText(state) or _SEEN_CELL_AUTOMATION_ID in _rowCells(message)
 
 
-def _countNewMessages(old: _WatchedMessages, count: int, keys: tuple[str, ...]) -> int:
+def _countNewMessages(old: tuple[str, ...], keys: tuple[str, ...]) -> int:
 	"""Return how many messages have been added at the end of the chat.
 
-	Telegram loads a long chat in parts, at either end, and a message can change
-	while others arrive. So the old end is looked for in the new one, and nothing
-	is new when it is not there.
+	Telegram loads a long chat in parts, at either end, and messages can change or
+	be deleted while others arrive. So the old end is looked for in the new one,
+	and nothing is new when it is not there. A last part of a few messages cannot
+	be told from messages that have just arrived.
 	"""
-	most = min(_MAX_NEW_MESSAGES, len(keys) - 1)
-	if count >= 0:
-		most = min(most, count - old.count)
-	best = bestMatches = 0
-	for added in range(most + 1):
-		matches = sum(
-			before == now for before, now in zip(reversed(old.keys), reversed(keys[: len(keys) - added]))
-		)
-		if matches > bestMatches:
-			best, bestMatches = added, matches
-	return best
+	changes = SequenceMatcher(None, old, keys, autojunk=False).get_opcodes()
+	if all(change != "equal" for change, *_positions in changes):
+		return 0
+	change, oldStart, oldEnd, start, end = changes[-1]
+	# As many messages as were replaced have changed. Only the rest is new.
+	added = 0 if change == "equal" else (end - start) - (oldEnd - oldStart)
+	return added if 0 < added <= _MAX_NEW_MESSAGES else 0
 
 
 def _readNewMessages() -> None:
@@ -2577,28 +2571,25 @@ def _readNewMessages() -> None:
 	old = _watchedMessages
 	# Forgotten until this look has succeeded, so that a list that is gone is looked for again.
 	_watchedMessages = None
-	messageList = old.messageList if old is not None else _findMessageList()
+	window = _foregroundObject()
+	messageList = old.messageList if old is not None else None
+	if old is None or window != old.window:
+		# Another window can have a chat of its own. That of a call has none.
+		found = _findMessageList()
+		if found is not None and not _sameUIAElement(found, messageList):
+			messageList, old = found, None
 	if messageList is None:
 		return
-	count = _messageCount(messageList)
-	if old is not None and count >= 0 and count == old.count:
-		_watchedMessages = old
-		return
-	if count < 0 and old is not None:
-		last = _lastMessages(messageList, 1)
-		if last and old.keys and _messageKey(_currentName(last[0])) == old.keys[-1]:
-			_watchedMessages = old
-			return
 	rows = _lastMessages(messageList, _WATCHED_MESSAGES)
 	names = tuple(map(_currentName, rows))
 	keys = tuple(map(_messageKey, names))
 	if not keys:
 		# A chat that is still loading, or whose list has been replaced.
 		return
-	_watchedMessages = _WatchedMessages(messageList, count, keys)
+	_watchedMessages = _WatchedMessages(window, messageList, keys)
 	if old is None:
 		return
-	added = _countNewMessages(old, count, keys)
+	added = _countNewMessages(old.keys, keys)
 	for row, name in zip(rows[len(rows) - added :], names[len(names) - added :]):
 		message = _messageObject(row)
 		if name and not _isOwnMessage(message, name):
@@ -2997,7 +2988,6 @@ if not _hasUIA:
 		_isMessageRow,
 		_isNamedList,
 		_lastMessages,
-		_messageCount,
 		_messageListOf,
 		_messageObject,
 		_openMenuItems,

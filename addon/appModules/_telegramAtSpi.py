@@ -282,14 +282,10 @@ def _selectedChild(element: Any) -> Any | None:
 	return next((child for child in _children(element) if "selected" in _atspiStates(child)), None)
 
 
-def _messageCount(messageList: Any) -> int:
+def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
 	if not _isShowing(messageList):
 		# Telegram has opened another chat, with a list of its own.
 		raise LookupError("The message list is gone")
-	return messageList.childCount
-
-
-def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
 	count = messageList.childCount
 	rows = (messageList.getChild(index) for index in range(max(0, count - limit), count))
 	# The mark above the unread messages is a row too.

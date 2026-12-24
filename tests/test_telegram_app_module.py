@@ -2463,6 +2463,33 @@ class NewMessageTests(unittest.TestCase):
 		self._look(*chat, "Seen\nMe\nFour", "Bob\nFive")
 		self.assertEqual(self.read, ["Bob\nFive"])
 
+	def test_the_same_text_again_is_a_new_message(self):
+		self._look("Bob\nHi", "Bob\nOk")
+		self._look("Bob\nHi", "Bob\nOk", "Bob\nOk")
+		self._look("Bob\nHi", "Bob\nOk", "Bob\nOk", "Ann\nOk")
+		self.assertEqual(self.read, ["Bob\nOk", "Ann\nOk"])
+
+	def test_a_message_is_read_although_another_was_deleted(self):
+		chat = [f"Bob\n{number}" for number in range(20)]
+		self._look(*chat)
+		del chat[-2]
+		self._look(*chat, "Bob\nNew")
+		self.assertEqual(self.read, ["Bob\nNew"])
+
+	def test_the_chat_of_the_window_in_front_is_watched(self):
+		windows = {"first": "list", "second": "other list", "call": None}
+		front = "first"
+		self.module._foregroundObject = lambda: front
+		self.module._findMessageList = lambda: windows[front]
+		self.module._sameUIAElement = lambda left, right: left == right
+		self._look("Bob\nOne")
+		front = "second"
+		self._look("Bob\nOne", "Ann\nTwo")
+		self.assertEqual(self.read, [])
+		front = "call"
+		self._look("Bob\nOne", "Ann\nTwo", "Ann\nThree")
+		self.assertEqual(self.read, ["Ann\nThree"])
+
 	def test_a_message_that_changes_is_not_new(self):
 		self._look("Bob\nOne", "Bob\nFile, Downloading")
 		self._look("Bob\nOne", "Bob\nFile, Ready")
