@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: telegramDesktop 0.1.5\n"
+"Project-Id-Version: telegramDesktop 0.1.6-beta1\n"
 "Report-Msgid-Bugs-To: nvda-translations@groups.io\n"
 "POT-Creation-Date: 2026-12-23 00:00+0800\n"
 "PO-Revision-Date: 2026-12-23 00:00+0800\n"
@@ -24,8 +24,8 @@ msgstr ""
 "\n"
 "新增 Alt+1 将焦点移到会话列表、Alt+M 打开 Telegram 主菜单，以及 Alt+Y、Alt+N、Alt+A 和 Alt+V 用于接听通话、挂断、开关麦克风与开关摄像头。附加组件使用 Telegram 稳定的 UIA 类信息，并保留 Telegram 原有的无障碍名称。"
 
-msgid "Added NVDA+Alt+V, which opens the versions of Telegram Desktop and the add-on and the state of Telegram's screen reader mode in a read-only window, as in UnigramPlus. Added Ctrl+Enter to open the links in a message, Left Arrow to read the original message of a reply, Enter to reply and Backspace to edit, Alt+2, Alt+4 and Alt+D to move to the messages, the chat folders and the message input field, and Alt+S and Alt+E for the audio player. Added settings for how replies, messages and the chat list are read. The add-on no longer acts in Unigram. Updated all translations and manuals for version 0.1.5."
-msgstr "新增 NVDA+Alt+V，与 UnigramPlus 相同，在只读窗口中显示 Telegram Desktop 和附加组件的版本，以及 Telegram 的屏幕阅读器模式是否启用。新增 Ctrl+Enter 打开消息中的链接、左方向键读出回复的原消息、Enter 回复和 Backspace 编辑消息、Alt+2、Alt+4 和 Alt+D 移到消息列表、会话文件夹和消息输入框，以及控制音频播放器的 Alt+S 和 Alt+E。新增回复、消息和会话列表朗读方式的设置。附加组件不再在 Unigram 中起作用。所有翻译和说明文档已更新至 0.1.5 版。"
+msgid "Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, which can be turned off in the settings. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space. This is a beta version for testing."
+msgstr "新增 Ctrl+S 保存消息中的文件和照片，以及空格键下载文件或在文件夹中显示文件。打开的会话收到新消息时会自动朗读，可在设置中关闭。新增支持 Linux 上的 Linda（NVDA 的移植版本），在该平台空格键只能显示文件，不能下载。这是供测试用的 beta 版本。"
 
 msgid "Move focus to chat list"
 msgstr "将焦点移到会话列表"
