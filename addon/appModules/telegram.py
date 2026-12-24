@@ -2771,23 +2771,29 @@ def _countNewMessages(
 	message at an index.
 	"""
 	changes = SequenceMatcher(None, old, keys, autojunk=False).get_opcodes()
-	if all(change != "equal" for change, *_positions in changes):
+	kept = next((positions for change, *positions in changes if change == "equal"), None)
+	if kept is None:
+		return 0
+	# What comes before the first message that was kept has been loaded from the history.
+	# After it, there are at least as many new messages as there are more of them now.
+	growth = (len(keys) - kept[3]) - (len(old) - kept[1])
+	if growth > _MAX_NEW_MESSAGES:
 		return 0
 	change, oldStart, oldEnd, start, end = changes[-1]
-	if change == "equal" or end - start > _MAX_NEW_MESSAGES + oldEnd - oldStart:
-		return 0
 	# The messages here have changed, or have arrived, maybe as others were deleted.
 	added = 0
-	for index in reversed(range(start, end) if oldEnd > oldStart else ()):
+	for index in reversed(range(start, end) if change == "replace" else ()):
 		cells = cellsOf(index)
 		if _TIME_CELL_AUTOMATION_ID not in cells:
 			# A service message or an older Telegram, where this cannot be told.
 			break
 		if _isChangedMessage(cells, old[oldStart:oldEnd]):
-			return min(added, _MAX_NEW_MESSAGES)
+			break
 		added += 1
-	# At least as many as there are more of them now.
-	return min(max(added, (end - start) - (oldEnd - oldStart)), _MAX_NEW_MESSAGES)
+	if change == "insert":
+		added = end - start
+	added = max(added, growth)
+	return added if added <= _MAX_NEW_MESSAGES else 0
 
 
 def _readNewMessages() -> None:

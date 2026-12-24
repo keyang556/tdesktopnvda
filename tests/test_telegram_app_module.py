@@ -2720,6 +2720,23 @@ class NewMessageTests(unittest.TestCase):
 		self._look(first, "Bob\nOther\n10:00\nedited\nReactions: x", "Bob\nNew\n10:00")
 		self.assertEqual(self.read, ["Bob\nNew\n10:00"])
 
+	def test_a_message_is_read_although_the_one_before_it_changed(self):
+		self._useCells()
+		for new in ("Bob\nOK thanks\n10:00", "Bob\nOK\n10:00"):
+			with self.subTest(new=new):
+				self.read.clear()
+				self.module._watchedMessages = None
+				self._look("Ann\nHi\n9:00", "Bob\nOK\n10:00")
+				self._look("Ann\nHi\n9:00", "Bob\nOK\n10:00\nReactions: x", new)
+				self.assertEqual(self.read, [new])
+
+	def test_history_loaded_at_the_start_is_not_read(self):
+		self._useCells()
+		chat = ["Ann\nHi\n9:00", "Bob\nOK\n10:00"]
+		self._look(*chat)
+		self._look("Ann\nHi\n8:00", "Bob\nOK\n8:01", *chat)
+		self.assertEqual(self.read, [])
+
 	def test_the_chat_of_the_window_in_front_is_watched(self):
 		windows = {"first": "list", "second": "other list", "call": None}
 		front = "first"
