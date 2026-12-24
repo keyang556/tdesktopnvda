@@ -234,6 +234,10 @@ msgstr "下载当前消息中的文件，或在文件夹中显示"
 msgid "Still downloading"
 msgstr "仍在下载"
 
+#. Translators: Reported on Linux when Telegram does not offer to show a file in its folder.
+msgid "Telegram cannot show this file. Press Control+S to download it"
+msgstr "Telegram 无法显示此文件，请按 Control+S 下载"
+
 msgid "Downloading"
 msgstr "正在下载"
 

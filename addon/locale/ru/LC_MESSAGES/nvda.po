@@ -234,6 +234,10 @@ msgstr "Загрузить файл из текущего сообщения и�
 msgid "Still downloading"
 msgstr "Ещё загружается"
 
+#. Translators: Reported on Linux when Telegram does not offer to show a file in its folder.
+msgid "Telegram cannot show this file. Press Control+S to download it"
+msgstr "Telegram не может показать этот файл. Нажмите Control+S, чтобы скачать его"
+
 msgid "Downloading"
 msgstr "Загрузка"
 
