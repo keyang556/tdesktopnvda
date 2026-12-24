@@ -222,6 +222,24 @@ def _mainMenuCover(menu: Any) -> tuple[Any, Any] | None:
 	return None
 
 
+def _isSuggestion(obj: Any) -> bool:
+	"""Return whether obj is the bar with a suggestion above the chats.
+
+	It is a button without a name, with the one that dismisses it inside.
+	"""
+	if (
+		_atspiRole(obj) != "button"
+		or _currentName(obj)
+		or not any(_atspiRole(child) == "button" for child in _children(obj))
+	):
+		return False
+	for ancestor in _ancestors(obj):
+		nearest = next((child for child in _walk(ancestor) if _atspiRole(child) == "list"), None)
+		if nearest is not None:
+			return _isChatList(nearest)
+	return False
+
+
 def _automationId(obj: Any) -> str:
 	"""Return the classes that Windows gives, for the controls without a name that can be told apart."""
 	role = _atspiRole(obj)
@@ -230,7 +248,12 @@ def _automationId(obj: Any) -> str:
 	try:
 		if role != "button":
 			return "Window::MainMenu" if _mainMenuCover(obj) is not None else ""
-		cover = _mainMenuCover(next(_ancestors(obj), None))
+		parent = next(_ancestors(obj), None)
+		if _isSuggestion(obj):
+			return "Dialogs::TopBarSuggestionContent"
+		if _isSuggestion(parent):
+			return "Dialogs::TopBarSuggestionContent.Ui::IconButton"
+		cover = _mainMenuCover(parent)
 	except Exception:
 		log.debugWarning("Telegram control could not be identified", exc_info=True)
 		return ""

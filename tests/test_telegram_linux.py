@@ -646,6 +646,29 @@ class TelegramLinuxTests(unittest.TestCase):
 				self.module._cleanTelegramControlName(control)
 				self.assertEqual(control.name, name)
 
+	def test_names_the_suggestion_above_the_chats(self):
+		dismiss = _button("")
+		suggestion = _button("", dismiss)
+		chats = self.main.chats.parent
+		suggestion.parent = chats
+		chats.children.insert(0, suggestion)
+		for control, name in ((suggestion, "Telegram suggestion"), (dismiss, "Dismiss suggestion")):
+			with self.subTest(name=name):
+				self.module._cleanTelegramControlName(control)
+				self.assertEqual(control.name, name)
+
+	def test_takes_no_other_button_for_a_suggestion(self):
+		inner = _button("")
+		outer = _button("", inner)
+		self.main.messageList.parent.children.insert(0, outer)
+		outer.parent = self.main.messageList.parent
+		alone = _button("")
+		self.main.chats.parent.children.insert(0, alone)
+		alone.parent = self.main.chats.parent
+		for control in (outer, inner, alone):
+			self.module._cleanTelegramControlName(control)
+			self.assertEqual(control.name, "")
+
 	def test_keeps_the_names_telegram_gives(self):
 		picture = _button("Set photo", at=(24, 20), width=48)
 		accounts = _button("Ann", at=(0, 84), width=274)
