@@ -283,6 +283,33 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self.messages, ["Playback speed: 1.5x"])
 		self.assertEqual(self.main.message.focusRequests, 1)
 
+	def test_puts_the_focus_back_only_after_telegram_took_the_key(self):
+		self.state.focus = self.main.message
+		self.module.changePlaybackSpeed()
+		self.main.speed.atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.assertEqual((self.main.message.focusRequests, self.messages), (0, []))
+		self.main.speed.atspiName = "Playback speed: 2x"
+		self.runCalls()
+		self.assertEqual((self.main.message.focusRequests, self.messages), (1, ["Playback speed: 2x"]))
+
+	def test_a_repeated_player_command_takes_over_from_the_first(self):
+		self.state.focus = self.main.message
+		self.module.changePlaybackSpeed()
+		self.main.speed.atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.state.focus = self.main.speed
+		self.module.changePlaybackSpeed()
+		self.runCalls()
+		self.assertEqual(self.state.sent, ["space", "space"])
+		self.assertEqual(self.main.message.focusRequests, 1)
+		self.assertEqual(self.messages, ["Playback speed: 1.5x"])
+		self.assertFalse(self.module.silencesFocus(self.main.playPause))
+
 	def test_closes_the_player_even_without_a_speed_to_change(self):
 		self.main.speed.hide()
 		self.module.changePlaybackSpeed()

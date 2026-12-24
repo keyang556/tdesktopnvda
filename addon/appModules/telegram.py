@@ -1837,6 +1837,14 @@ def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
 	"""
 	global _quietPress
 	focus = _uiaElement(_focusObject())
+	last = _quietPress
+	if (
+		last is not None
+		and _sameUIAElement(focus, last.button)
+		and (time.monotonic() <= last.until or _pressTakesFocus(focus))
+	):
+		# The last command has not put the focus back yet, so this one has to.
+		focus = last.focus
 	_quietPress = _QuietPress(button, focus, time.monotonic() + _QUIET_PRESS_SECONDS)
 
 	def pressed(succeeded: bool) -> None:
