@@ -176,6 +176,59 @@ def _cellTexts(obj: Any) -> Iterator[tuple[str, str, str]]:
 		yield identifier, cell.atspiName, cell.description or ""
 
 
+def _mainMenuCover(menu: Any) -> tuple[Any, Any] | None:
+	"""Return the profile picture and the accounts button at the top of the main menu.
+
+	Neither has a name. The accounts button is as wide as the menu, and the
+	picture is above it on the left.
+	"""
+	buttons = [
+		child
+		for child in _children(menu)
+		if _atspiRole(child) == "button" and _isShowing(child) and not _currentName(child)
+	]
+	if len(buttons) < 2:
+		return None
+	area = menu.location
+	accounts = next(
+		(
+			button
+			for button in buttons
+			if (button.location.left, button.location.width) == (area.left, area.width)
+		),
+		None,
+	)
+	if accounts is None:
+		return None
+	for button in buttons:
+		location = button.location
+		if location.top < accounts.location.top and location.left + location.width <= (
+			area.left + area.width / 2
+		):
+			return button, accounts
+	return None
+
+
+def _automationId(obj: Any) -> str:
+	"""Return the classes that Windows gives, for the controls without a name that can be told apart."""
+	role = _atspiRole(obj)
+	if role not in ("button", "filler", "panel") or _currentName(obj):
+		return ""
+	try:
+		if role != "button":
+			return "Window::MainMenu" if _mainMenuCover(obj) is not None else ""
+		cover = _mainMenuCover(next(_ancestors(obj), None))
+	except Exception:
+		log.debugWarning("Telegram control could not be identified", exc_info=True)
+		return ""
+	if cover is None:
+		return ""
+	picture, accounts = cover
+	if obj == picture:
+		return "Window::MainMenu.Ui::UserpicButton"
+	return "Window::MainMenu.Window::MainMenu::ToggleAccountsButton" if obj == accounts else ""
+
+
 def _windowTitle() -> str:
 	return _elementName(api.getForegroundObject())
 
