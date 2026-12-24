@@ -44,8 +44,15 @@ _SPEED = re.compile(r"\d(?:[.,]\d+)?x\b")
 # Buttons of one row can differ by a pixel or two when the display is scaled.
 _ROW_TOLERANCE = 4
 
+# A window is in front within some milliseconds, unless the window manager refuses.
+_WINDOW_POLLS = 50
+# The time Telegram gets to take a key before another window is brought to the front.
+_KEY_MS = 200
+
 # The button being pressed. Telegram has to focus it, which is not to be announced.
 _pressedButton: Any | None = None
+# Whether the button is in another window, which is only in front to press it.
+_isVisitingWindow = False
 
 
 def _atspiRole(obj: Any) -> str:
@@ -200,18 +207,77 @@ def _isInForegroundWindow(element: Any) -> bool:
 
 def _pressTakesFocus(obj: Any) -> bool:
 	"""Return whether obj has the focus only for a command to press it."""
-	return _sameUIAElement(obj, _pressedButton)
+	return _isVisitingWindow or _sameUIAElement(obj, _pressedButton)
 
 
-def _press(element: Any, done: Callable[[bool], None]) -> None:
+def _windowOf(element: Any) -> Any | None:
+	windows = api.getDesktopObject().children
+	return next((ancestor for ancestor in _ancestors(element) if ancestor in windows), None)
+
+
+def _activateWindow(window: Any) -> bool:
+	"""Ask the window manager to bring another window of the application in front to the front.
+
+	Qt does not do that over AT-SPI. A task bar asks in the same way. It works
+	under X11 only, as Wayland lets no program choose the window in front.
+	"""
+	title = _currentName(window)
+	try:
+		from Xlib import X, Xatom, display
+		from Xlib.protocol import event
+
+		connection = display.Display()
+	except Exception:
+		log.debugWarning("There is no X server to ask for a Telegram window", exc_info=True)
+		return False
+	try:
+		root = connection.screen().root
+		activate = connection.intern_atom("_NET_ACTIVE_WINDOW")
+
+		def read(owner: Any, name: str, kind: int) -> Any:
+			value = owner.get_full_property(connection.intern_atom(name), kind)
+			return value.value if value is not None else b""
+
+		active = connection.create_resource_object(
+			"window", read(root, "_NET_ACTIVE_WINDOW", Xatom.WINDOW)[0]
+		)
+		application = active.get_wm_class()
+		for windowId in read(root, "_NET_CLIENT_LIST", Xatom.WINDOW):
+			candidate = connection.create_resource_object("window", windowId)
+			# The window of a call can have the same title as the main window, but only one is in front.
+			if (
+				candidate.id != active.id
+				and application
+				and candidate.get_wm_class() == application
+				and read(candidate, "_NET_WM_NAME", connection.intern_atom("UTF8_STRING"))
+				== title.encode("utf-8")
+			):
+				# 2 stands for a request of the user's own, such as a task bar's.
+				request = event.ClientMessage(
+					window=candidate, client_type=activate, data=(32, [2, X.CurrentTime, 0, 0, 0])
+				)
+				root.send_event(request, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+				connection.flush()
+				return True
+	except Exception:
+		log.debugWarning("Telegram window could not be brought to the front", exc_info=True)
+	finally:
+		connection.close()
+	return False
+
+
+def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False) -> None:
 	"""Press a control, and call done with whether that succeeded.
 
 	Telegram's buttons have no press action on Linux, only one to focus them,
 	so a button is focused and pressed with Space. Space is not sent before the
 	button has the focus, as it would go to another control, nor while a key of
 	the command is still held, as Alt+Space opens the window's menu.
+
+	A window that is not in front is brought there first. With comeBack, the one
+	that was in front returns afterwards, and none of this is announced.
 	"""
-	global _pressedButton
+	global _isVisitingWindow, _pressedButton
 	if _atspiRole(element) == "menu item":
 		try:
 			element.doAction(0)
@@ -221,38 +287,71 @@ def _press(element: Any, done: Callable[[bool], None]) -> None:
 			return
 		done(True)
 		return
-	if not _isInForegroundWindow(element) or not _setElementFocus(element):
+	previous = None if _isInForegroundWindow(element) else api.getForegroundObject()
+	if not _setElementFocus(element):
+		done(False)
+		return
+	if previous is not None and not _activateWindow(_windowOf(element)):
 		done(False)
 		return
 	_pressedButton = element
+	_isVisitingWindow = previous is not None and comeBack
 
 	def finish(succeeded: bool) -> None:
+		if previous is not None and comeBack and _isInForegroundWindow(element):
+			core.callLater(_KEY_MS, returnToPrevious, succeeded)
+		else:
+			end(succeeded)
+
+	def returnToPrevious(succeeded: bool) -> None:
+		# The user, or the end of the call, can have changed the window by now.
+		if _isInForegroundWindow(element) and _activateWindow(previous):
+			awaitPrevious(succeeded, _WINDOW_POLLS)
+		else:
+			end(succeeded)
+
+	def awaitPrevious(succeeded: bool, remaining: int) -> None:
+		if remaining > 1 and _isInForegroundWindow(element):
+			core.callLater(_PRESS_POLL_MS, awaitPrevious, succeeded, remaining - 1)
+		else:
+			end(succeeded)
+
+	def end(succeeded: bool) -> None:
 		# NVDA can get the focus event of the button after the key is sent.
 		core.callLater(_PRESS_POLL_MS * 5, release)
-		done(succeeded)
+		if _isVisitingWindow:
+			# A window that comes to the front silences speech.
+			core.callLater(_PRESS_POLL_MS * 5, done, succeeded)
+		else:
+			done(succeeded)
 
 	def release() -> None:
-		global _pressedButton
+		global _isVisitingWindow, _pressedButton
 		if _pressedButton is element:
 			_pressedButton = None
+			_isVisitingWindow = False
 
-	def poll(remaining: int) -> None:
+	def poll(remaining: int, windowPolls: int) -> None:
 		if _pressedButton is not element:
 			# Another command has pressed something else since.
 			done(False)
 		elif not _isInForegroundWindow(element):
-			finish(False)
+			if windowPolls > 1 and api.getForegroundObject() == previous:
+				core.callLater(_PRESS_POLL_MS, poll, remaining, windowPolls - 1)
+			else:
+				finish(False)
 		elif "focused" in _atspiStates(element) and not any(
 			winUser.getKeyState(key) & 0x8000 for key in _MODIFIER_KEYS
 		):
 			KeyboardInputGesture.fromName("space").send()
 			finish(True)
 		elif remaining > 1:
-			core.callLater(_PRESS_POLL_MS, poll, remaining - 1)
+			# Once its window is in front, the user leaving it ends this.
+			core.callLater(_PRESS_POLL_MS, poll, remaining - 1, 0)
 		else:
 			finish(False)
 
-	core.callLater(_PRESS_POLL_MS, poll, _PRESS_POLLS)
+	core.callLater(_PRESS_POLL_MS, poll, _PRESS_POLLS, _WINDOW_POLLS if previous is not None else 0)
 
 
 def _findTelegramChatList(root: Any) -> Any | None:

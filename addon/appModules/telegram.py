@@ -1438,8 +1438,12 @@ def _invokeElement(element: Any) -> bool:
 		return False
 
 
-def _press(element: Any, done: Callable[[bool], None]) -> None:
-	"""Press a control, and call done with whether that succeeded."""
+def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False) -> None:
+	"""Press a control, and call done with whether that succeeded.
+
+	On Linux its window has to be in front for that, and comeBack returns to the
+	window that was. UI Automation presses it where it is.
+	"""
 	done(_invokeElement(element))
 
 
@@ -1609,17 +1613,16 @@ def _pressCallButton(button: Any | None, failure: str) -> None:
 		ui.message(failure)
 		return
 	name = _elementName(button)
-	if not _isInForegroundWindow(button):
-		# Translators: Reported on Linux when a call command is used while another window than the call's is in front.
-		ui.message(_("Switch to the call window first"))
-		return
 
 	def pressed(succeeded: bool) -> None:
 		text = name if succeeded else failure
+		if not succeeded and not _isInForegroundWindow(button):
+			# Translators: Reported on Linux when a call command cannot bring the window of the call to the front.
+			text = _("Switch to the call window first")
 		if text:
 			ui.message(text)
 
-	_press(button, pressed)
+	_press(button, pressed, comeBack=True)
 
 
 def answerCall() -> None:

@@ -645,12 +645,63 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.module.endCall()
 		self.assertEqual(row["decline"].focusRequests, 1)
 
-	def test_asks_for_the_call_window_from_the_main_window(self):
-		_window, row = self._callWindow()
+	def _windowManager(self, activate):
+		"""Put a function in the place of the one that asks the window manager for a window."""
+		functions = self.module._press.__globals__
+		original = functions["_activateWindow"]
+		functions["_activateWindow"] = activate
+		self.addCleanup(functions.__setitem__, "_activateWindow", original)
+
+	def test_uses_the_call_window_from_the_main_window_and_comes_back(self):
+		window, row = self._callWindow()
+		windows = []
+
+		def activate(target):
+			windows.append(target)
+			self.state.foreground = target
+			return True
+
+		self._windowManager(activate)
+		self.module.toggleCallMicrophone()
+		self.assertTrue(self.module.silencesFocus(window, entered=True))
+		self.press(row["mute"])
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertEqual([id(target) for target in windows], [id(window), id(self.main.window)])
+		self.assertEqual(self.messages, ["Mute"])
+		self.assertFalse(self.module.silencesFocus(self.main.message))
+
+	def test_stays_where_the_user_went_during_a_call_command(self):
+		window, row = self._callWindow()
+		windows = []
+
+		def activate(target):
+			windows.append(target)
+			self.state.foreground = target
+			return True
+
+		self._windowManager(activate)
 		self.module.endCall()
+		row["decline"].atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.state.foreground = _Node("frame", "Terminal")
 		self.runCalls()
-		self.assertEqual(self.messages, ["Switch to the call window first"])
-		self.assertEqual(row["decline"].focusRequests, 0)
+		self.assertEqual(len(windows), 1)
+		self.assertEqual(self.messages, ["Decline"])
+
+	def test_asks_for_the_call_window_when_it_cannot_be_brought_to_the_front(self):
+		_window, row = self._callWindow()
+		row["decline"].atspiStates |= {"focused"}
+		for accepts in (False, True):
+			with self.subTest(accepts=accepts):
+				self.messages.clear()
+				self._windowManager(lambda window: accepts)
+				self.module.endCall()
+				self.runCalls()
+				self.assertEqual(self.messages, ["Switch to the call window first"])
+				self.assertEqual(self.state.sent, [])
+				self.assertFalse(self.module.silencesFocus(self.main.message))
 
 	def test_takes_no_button_of_the_main_window_for_a_call(self):
 		self.module.endCall()
