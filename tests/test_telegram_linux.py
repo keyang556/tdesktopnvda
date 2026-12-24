@@ -468,7 +468,7 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self._pressed(), ["Show in Folder"])
 		self.state.sent.clear()
 		self._fileMessage("Save As...")
-		self.module._lastFileKey = (None, 0.0)
+		self.module._lastFileKey = (None, None, 0.0)
 		self.assertTrue(self.module.showMessageFile())
 		self.runCalls()
 		self.assertEqual(self.state.sent, ["applications", "escape", "control+space", "applications"])

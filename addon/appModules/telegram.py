@@ -651,6 +651,8 @@ _DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2066\u2067\u2068\u2069\
 # How often, and how many times, to look for the context menu of a message.
 _MENU_POLL_MS = 50
 _MENU_POLLS = 30
+# How many times to look whether the focus is back on the message after a menu.
+_FOCUS_POLLS = 10
 # How long a command with a menu keeps its keys from Telegram, should it fail to end.
 _MENU_COMMAND_SECONDS = 10.0
 # Presses of a key that follow each other faster than this are one that is held.
@@ -1811,8 +1813,8 @@ class _QuietPress(NamedTuple):
 _quietPress: _QuietPress | None = None
 _menuCommand: object | None = None
 _menuCommandUntil = 0.0
-# The message on which a key for its file was last pressed, and when.
-_lastFileKey: tuple[Any, float] = (None, 0.0)
+# The message on which a key for its file was last pressed, the command of the key, and when.
+_lastFileKey: tuple[Any, Any, float] = (None, None, 0.0)
 
 
 def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
@@ -2105,14 +2107,17 @@ def _runFileCommand(action: Callable[[Any], None]) -> None:
 	"""Start a command for the file of the focused message, but only once for a key that is held."""
 	global _lastFileKey
 	now = time.monotonic()
-	message, pressed = _lastFileKey
+	message, lastAction, pressed = _lastFileKey
 	focus = _uiaElement(_focusObject())
-	isRepeated = now - pressed < _KEY_REPEAT_SECONDS and _sameUIAElement(focus, message)
+	isRepeated = (
+		action is lastAction and now - pressed < _KEY_REPEAT_SECONDS and _sameUIAElement(focus, message)
+	)
 	if _isMenuCommandRunning():
 		# The focus can be in the menu now.
-		_lastFileKey = (message, now)
+		if action is lastAction:
+			_lastFileKey = (message, action, now)
 		return
-	_lastFileKey = (focus, now)
+	_lastFileKey = (focus, action, now)
 	if not isRepeated:
 		_whenKeysAreReleased(action)
 
@@ -2215,7 +2220,7 @@ def _whenKeysAreReleased(action: Callable[[Any], None]) -> None:
 		if _menuCommand is not command:
 			return
 		_menuCommand = None
-		if not _isStillFocused(message):
+		if not _isFocused(message):
 			return
 		# Linda has only the latter.
 		getKeyState = getattr(winUser, "getAsyncKeyState", winUser.getKeyState)
@@ -2228,18 +2233,41 @@ def _whenKeysAreReleased(action: Callable[[Any], None]) -> None:
 	poll(_MENU_POLLS)
 
 
-def _isStillFocused(message: Any) -> bool:
-	"""Return whether keys go to this message, as far as can be told.
-
-	After a menu has closed, NVDA's focus can still be in it for a moment. In an
-	open one, Space would press an item.
-	"""
-	focus = _focusObject()
+def _isFocused(message: Any) -> bool:
+	"""Return whether keys go to this message, and not to an open menu, where Space would press an item."""
 	return (
 		_foregroundProcessID() == message.processID
-		and (not _isMessageRow(focus) or _sameUIAElement(_uiaElement(focus), _uiaElement(message)))
+		and _sameUIAElement(_uiaElement(_focusObject()), _uiaElement(message))
 		and not _openMenuItems(message.processID)
 	)
+
+
+def _isLeftInClosedMenu(processID: int) -> bool:
+	"""Return whether NVDA has the focus in a menu that is gone, as no other control has taken it since."""
+	return (
+		_foregroundProcessID() == processID
+		and _safeRole(_focusObject()) in (controlTypes.Role.MENUITEM, controlTypes.Role.POPUPMENU)
+		and not _openMenuItems(processID)
+	)
+
+
+def _whenFocused(message: Any, action: Callable[[], None], failed: Callable[[], None]) -> None:
+	"""Call action once a menu that has closed has given the focus back to this message, or failed."""
+	command = _menuCommand
+
+	def poll(remaining: int) -> None:
+		if _menuCommand is not command:
+			return
+		if _isFocused(message):
+			action()
+		elif remaining > 1:
+			core.callLater(_MENU_POLL_MS, poll, remaining - 1)
+		elif _isLeftInClosedMenu(message.processID):
+			action()
+		else:
+			failed()
+
+	poll(_FOCUS_POLLS)
 
 
 def _saveMessage(message: Any) -> None:
@@ -2265,7 +2293,7 @@ def _saveMessage(message: Any) -> None:
 		if _menuCommand is not command:
 			return
 		if _isSelected(message):
-			if _isStillFocused(message):
+			if _isFocused(message) or _isLeftInClosedMenu(processID):
 				_openMessageMenu(processID, _menuChoice(_DOWNLOAD_SELECTED_COMMANDS), done)
 			else:
 				fail()
@@ -2278,20 +2306,28 @@ def _saveMessage(message: Any) -> None:
 			fail()
 
 	def done(succeeded: bool) -> None:
+		nonlocal command
 		if succeeded:
 			# Translators: Reported when Telegram starts to save the files or photos of a message.
 			ui.message(_("Downloading"))
 			return
-		if not wasSelected and _isSelected(message) and _isStillFocused(message):
-			KeyboardInputGesture.fromName("control+space").send()
+		if wasSelected or not _isSelected(message):
+			fail()
+		else:
+			# The command with the menu is over, and this goes on.
+			command = _startMenuCommand()
+			_whenFocused(message, undo, fail)
+
+	def undo() -> None:
+		KeyboardInputGesture.fromName("control+space").send()
 		fail()
 
-	if not _isStillFocused(message):
-		fail()
-		return
-	if not wasSelected:
-		KeyboardInputGesture.fromName("control+space").send()
-	openMenu(_MENU_POLLS)
+	def select() -> None:
+		if not wasSelected:
+			KeyboardInputGesture.fromName("control+space").send()
+		openMenu(_MENU_POLLS)
+
+	_whenFocused(message, select, fail)
 
 
 def isTelegramMessage(obj: object) -> bool:

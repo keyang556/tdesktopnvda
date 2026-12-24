@@ -2383,6 +2383,7 @@ class TelegramMenuCommandTests(unittest.TestCase):
 	def test_saving_stops_when_the_user_moves_or_leaves(self):
 		for leave in (
 			lambda: setattr(self.module._testApi, "focusObject", _sentMessage()),
+			lambda: setattr(self.module._testApi, "focusObject", _FakeUIA(role=_Role.EDITABLETEXT)),
 			lambda: setattr(self.module._testWinUser, "foregroundProcessID", 2),
 		):
 			self.module._testWinUser.foregroundProcessID = 1
@@ -2443,12 +2444,65 @@ class TelegramMenuCommandTests(unittest.TestCase):
 		self.assertTrue(self.module.saveMessageFile())
 		self._runTimers()
 		self.assertEqual(self.sent, ["control+space", "applications"])
-		self.module._lastFileKey = (self.module._testApi.focusObject.UIAElement, 0.0)
+		self.module._lastFileKey = (None, None, 0.0)
 		self.module._testApi.focusObject.states.clear()
 		self.module._testClient.root = _FakeUIA()
 		self.module.saveMessageFile()
 		self._runTimers()
 		self.assertEqual(self.sent, ["control+space", "applications"] * 2)
+
+	def test_the_other_key_is_not_taken_for_a_held_one(self):
+		self._chat({"download": "Downloading", "filename": "a.pdf"}, "Cancel Download")
+		self.module.showMessageFile()
+		self._runTimers()
+		self.module.saveMessageFile()
+		self._runTimers()
+		self.assertEqual(self._pressed(), ["Download Selected"])
+
+	def test_no_key_is_sent_when_the_focus_does_not_come_back_from_the_menu(self):
+		self._chat({"download": "Ready", "filename": "a.pdf"}, "Save As...")
+		send = self.module.KeyboardInputGesture.fromName
+
+		def fromName(name):
+			if name == "escape":
+				self.module._testApi.focusObject = _FakeUIA(role=_Role.EDITABLETEXT)
+			return send(name)
+
+		self.module.KeyboardInputGesture.fromName = fromName
+		self.module.showMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, ["applications", "escape"])
+		self.assertIsNone(self.module._menuCommand)
+
+	def test_the_selection_is_undone_once_the_focus_is_back(self):
+		message = self._chat({"download": "Ready"}, saves=())
+		send = self.module.KeyboardInputGesture.fromName
+
+		def fromName(name):
+			if name == "escape":
+				self.module._testApi.focusObject = _FakeUIA(role=_Role.LIST)
+				self.module._testCore.callLater(0, self._giveFocusBack, message, 5)
+			return send(name)
+
+		self.module.KeyboardInputGesture.fromName = fromName
+		self.module.saveMessageFile()
+		self._runTimers()
+		self.assertNotIn(_State.SELECTED, message.states)
+		self.assertEqual(self.messages, ["Unable to save the file in this message"])
+		self.assertIsNone(self.module._menuCommand)
+
+	def _giveFocusBack(self, message, timers):
+		if timers:
+			self.module._testCore.callLater(0, self._giveFocusBack, message, timers - 1)
+		else:
+			self.module._testApi.focusObject = message
+
+	def test_a_menu_that_closed_without_a_focus_event_is_no_obstacle(self):
+		message = self._chat({"download": "Ready"})
+		self.module._testApi.focusObject = _FakeUIA(role=_Role.MENUITEM)
+		self.module._saveMessage(message)
+		self._runTimers()
+		self.assertEqual(self._pressed(), ["Download Selected"])
 
 	def test_typing_is_not_held_back_by_a_command(self):
 		self._chat({"download": "Ready"}, selectable=False)
