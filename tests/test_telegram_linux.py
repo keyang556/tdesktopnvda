@@ -297,6 +297,38 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.runCalls()
 		self.assertEqual((self.main.message.focusRequests, self.messages), (1, ["Playback speed: 2x"]))
 
+	def test_leaves_the_focus_where_the_user_moves_it_after_a_player_command(self):
+		self.state.focus = self.main.message
+		for window in (self.main.window, _Node("frame", "Other")):
+			with self.subTest(window=window.name):
+				self.messages.clear()
+				self.state.sent.clear()
+				self.state.foreground = self.main.window
+				self.module.changePlaybackSpeed()
+				self.main.speed.atspiStates |= {"focused"}
+				while not self.state.sent:
+					function, args = self.state.calls.pop(0)
+					function(*args)
+				if window is self.main.window:
+					self.main.speed.atspiStates -= {"focused"}
+				self.state.foreground = window
+				self.runCalls()
+				self.assertEqual(self.main.message.focusRequests, 0)
+				self.assertEqual(self.messages, ["Playback speed: 1.5x"])
+				self.assertFalse(self.module.silencesFocus(self.main.message))
+
+	def test_puts_the_focus_back_when_the_player_is_gone(self):
+		self.state.focus = self.main.message
+		self.module.closePlayer()
+		self.main.close.atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.main.close.hide().atspiStates -= {"focused"}
+		self.runCalls()
+		self.assertEqual(self.main.message.focusRequests, 1)
+		self.assertEqual(self.messages, ["The audio player has been closed"])
+
 	def test_a_repeated_player_command_takes_over_from_the_first(self):
 		self.state.focus = self.main.message
 		self.module.changePlaybackSpeed()
@@ -490,7 +522,7 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self._pressed(), ["Download Selected"])
 		self.assertEqual(self.messages, ["Downloading"])
 
-	def test_shows_or_downloads_the_file_of_a_message(self):
+	def test_shows_the_file_of_a_message(self):
 		self._fileMessage("Save As...", "Show in Folder")
 		self.assertTrue(self.module.showMessageFile())
 		self.runCalls()
@@ -500,8 +532,9 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.module._lastFileKey = (None, None, 0.0)
 		self.assertTrue(self.module.showMessageFile())
 		self.runCalls()
-		self.assertEqual(self.state.sent, ["applications", "escape", "control+space", "applications"])
-		self.assertEqual(self._pressed(), ["Download Selected"])
+		self.assertEqual(self.state.sent, ["applications", "escape"])
+		self.assertEqual(self._pressed(), [])
+		self.assertEqual(self.messages, ["Telegram cannot show this file. Press Control+S to download it"])
 
 	def test_leaves_the_keys_alone_without_a_file(self):
 		self._fileMessage(fileName="song.mp3")
