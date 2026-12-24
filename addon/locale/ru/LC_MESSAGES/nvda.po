@@ -224,3 +224,18 @@ msgstr "отключён"
 
 msgid "unknown"
 msgstr "не удалось определить"
+
+msgid "Save the files or photos in the current message"
+msgstr "Сохранить файлы или фото из текущего сообщения"
+
+msgid "Download the file in the current message, or show it in its folder"
+msgstr "Загрузить файл из текущего сообщения или показать его в папке"
+
+msgid "Still downloading"
+msgstr "Ещё загружается"
+
+msgid "Downloading"
+msgstr "Загрузка"
+
+msgid "Unable to save the file in this message"
+msgstr "Не удалось сохранить файл из этого сообщения"
