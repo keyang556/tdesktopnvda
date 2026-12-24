@@ -601,6 +601,8 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.main.sideMenu.atspiStates -= {"focusable"}
 		self.assertFalse(self.module.screenReaderModeActive())
 		self.state.foreground = _Node("frame", "")
+		self.assertFalse(self.module.screenReaderModeActive())
+		self.state.windows = [self.state.foreground]
 		self.assertIsNone(self.module.screenReaderModeActive())
 
 	def _callWindow(self):
@@ -651,6 +653,21 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual([id(target) for target in windows], [id(window), id(self.main.window)])
 		self.assertEqual(self.messages, ["Mute"])
 		self.assertFalse(self.module.silencesFocus(self.main.message))
+
+	def test_opens_the_main_menu_from_the_call_window(self):
+		window, _row = self._callWindow()
+		other = _Node("frame", "Other", _Node("push button menu", "Menu"))
+		other.processID = 2
+		self.state.windows.insert(0, other)
+		self.state.foreground = window
+		self._windowManager(lambda target: setattr(self.state, "foreground", target) or True)
+		self.module.openMainMenu()
+		# The menu that opens has to be announced.
+		self.assertFalse(self.module.silencesFocus(self.main.folder))
+		self.press(self.main.sideMenu)
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertIs(self.state.foreground, self.main.window)
+		self.assertEqual(self.messages, [])
 
 	def test_a_second_call_command_presses_its_button_before_the_window_returns(self):
 		window, row = self._callWindow()
