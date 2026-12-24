@@ -2691,6 +2691,35 @@ class NewMessageTests(unittest.TestCase):
 		self._look(*chat, "Bob\nNew")
 		self.assertEqual(self.read, ["Bob\nNew"])
 
+	def _useCells(self):
+		"""Give the messages cells: their sender, text and time, and whether they are edited."""
+
+		def cells(message):
+			sender, text, time, *rest = message.CachedName.split("\n")
+			found = {"sender": sender, "message": text, "time": time}
+			return {**found, "edited": "edited"} if "edited" in rest else found
+
+		self.module._messageObject = lambda row: row
+		self.module._rowCells = cells
+
+	def test_a_message_is_read_although_the_last_one_was_deleted(self):
+		self._useCells()
+		self._look("Bob\nOne\n10:00", "Bob\nTwo\n10:00")
+		self._look("Bob\nOne\n10:00", "Bob\nThree\n10:00")
+		self._look("Bob\nOne\n10:00", "Bob\nTwo\n10:00", "Ann\nTwo\n10:00")
+		self.assertEqual(self.read, ["Bob\nThree\n10:00", "Bob\nTwo\n10:00", "Ann\nTwo\n10:00"])
+
+	def test_a_message_that_changes_is_not_read_again(self):
+		self._useCells()
+		first = "Ann\nHi\n9:00"
+		self._look(first, "Bob\nOne\n10:00")
+		self._look(first, "Bob\nOne\n10:00\nReactions: x")
+		self._look(first, "Bob\nOne and more\n10:00")
+		self._look(first, "Bob\nOther\n10:00\nedited")
+		self.assertEqual(self.read, [])
+		self._look(first, "Bob\nOther\n10:00\nedited\nReactions: x", "Bob\nNew\n10:00")
+		self.assertEqual(self.read, ["Bob\nNew\n10:00"])
+
 	def test_the_chat_of_the_window_in_front_is_watched(self):
 		windows = {"first": "list", "second": "other list", "call": None}
 		front = "first"

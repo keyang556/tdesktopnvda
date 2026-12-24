@@ -178,6 +178,8 @@ _SETTING_DEFAULTS: dict[str, Any] = {
 # cell carries a fixed, untranslated AutomationId naming the part it holds.
 _REPLY_CELL_AUTOMATION_ID = "reply"
 _DELIVERY_CELL_AUTOMATION_ID = "delivery"
+_EDITED_CELL_AUTOMATION_ID = "edited"
+_TIME_CELL_AUTOMATION_ID = "time"
 _SEEN_CELL_AUTOMATION_ID = "seen"
 _SENDER_CELL_AUTOMATION_ID = "sender"
 _TEXT_CELL_AUTOMATION_ID = "message"
@@ -211,6 +213,16 @@ _AUDIO_FILE_EXTENSIONS = frozenset(
 )
 _VIDEO_FILE_EXTENSIONS = frozenset(
 	"3g2 3gp 3gpp aep avi flv h264 m4s m4v mkv mov mp4 mpeg mpg ogv srt tgs tgv vob webm wmv".split(),
+)
+# The cells of a message, besides its text, that stay the same while it is downloaded,
+# played, read, or gets reactions and views.
+_LASTING_CELL_AUTOMATION_IDS = (
+	_SENDER_CELL_AUTOMATION_ID,
+	_TIME_CELL_AUTOMATION_ID,
+	"title",
+	_FILE_NAME_CELL_AUTOMATION_ID,
+	"duration",
+	"poll_question",
 )
 # The cells of a chat that come before its last message, in the order in which
 # Telegram joins them with commas into the name of the chat's row.
@@ -2729,21 +2741,53 @@ def _isOwnMessage(message: Any, name: str) -> bool:
 	return state in _NOT_SEEN_TEXTS or _isSeenText(state) or _SEEN_CELL_AUTOMATION_ID in _rowCells(message)
 
 
-def _countNewMessages(old: tuple[str, ...], keys: tuple[str, ...]) -> int:
+def _isChangedMessage(cells: dict[str, str], old: tuple[str, ...]) -> bool:
+	"""Return whether a message is one of these earlier ones, with a new state or more text."""
+	if _EDITED_CELL_AUTOMATION_ID in cells:
+		return True
+	lasting = [cells[identifier] for identifier in _LASTING_CELL_AUTOMATION_IDS if identifier in cells]
+	if _DOWNLOAD_CELL_AUTOMATION_ID in cells or _DIMENSIONS_CELL_AUTOMATION_ID in cells:
+		lasting.append(cells.get("media_type", ""))
+	text = cells.get(_TEXT_CELL_AUTOMATION_ID, "")
+	return any(
+		all(part in name for part in lasting)
+		# A bot can write its answer bit by bit.
+		and (text in name or any(line and text.startswith(line) for line in name.split("\n")[1:]))
+		for name in old
+	)
+
+
+def _countNewMessages(
+	old: tuple[str, ...],
+	keys: tuple[str, ...],
+	cellsOf: Callable[[int], dict[str, str]],
+) -> int:
 	"""Return how many messages have been added at the end of the chat.
 
 	Telegram loads a long chat in parts, at either end, and messages can change or
 	be deleted while others arrive. So the old end is looked for in the new one,
 	and nothing is new when it is not there. A last part of a few messages cannot
-	be told from messages that have just arrived.
+	be told from messages that have just arrived. CellsOf gives the cells of the
+	message at an index.
 	"""
 	changes = SequenceMatcher(None, old, keys, autojunk=False).get_opcodes()
 	if all(change != "equal" for change, *_positions in changes):
 		return 0
 	change, oldStart, oldEnd, start, end = changes[-1]
-	# As many messages as were replaced have changed. Only the rest is new.
-	added = 0 if change == "equal" else (end - start) - (oldEnd - oldStart)
-	return added if 0 < added <= _MAX_NEW_MESSAGES else 0
+	if change == "equal" or end - start > _MAX_NEW_MESSAGES + oldEnd - oldStart:
+		return 0
+	# The messages here have changed, or have arrived, maybe as others were deleted.
+	added = 0
+	for index in reversed(range(start, end) if oldEnd > oldStart else ()):
+		cells = cellsOf(index)
+		if _TIME_CELL_AUTOMATION_ID not in cells:
+			# A service message or an older Telegram, where this cannot be told.
+			break
+		if _isChangedMessage(cells, old[oldStart:oldEnd]):
+			return min(added, _MAX_NEW_MESSAGES)
+		added += 1
+	# At least as many as there are more of them now.
+	return min(max(added, (end - start) - (oldEnd - oldStart)), _MAX_NEW_MESSAGES)
 
 
 def _readNewMessages() -> None:
@@ -2781,7 +2825,7 @@ def _readNewMessages() -> None:
 	if old is None:
 		return
 	if old.keys:
-		added = _countNewMessages(old.keys, keys)
+		added = _countNewMessages(old.keys, keys, lambda index: _rowCells(_messageObject(rows[index][0])))
 	else:
 		# A chat that was empty for a while was not loading, so its first messages are new.
 		isNew = old.searches >= _CHAT_SEARCHES and len(keys) <= _MAX_NEW_MESSAGES
