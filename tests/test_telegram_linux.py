@@ -627,12 +627,153 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.module.endCall()
 		self.assertEqual(row["decline"].focusRequests, 1)
 
-	def test_asks_for_the_call_window_from_the_main_window(self):
-		_window, row = self._callWindow()
+	def _windowManager(self, activate):
+		"""Put a function in the place of the one that asks the window manager for a window."""
+		functions = self.module._press.__globals__
+		original = functions["_activateWindow"]
+		functions["_activateWindow"] = activate
+		self.addCleanup(functions.__setitem__, "_activateWindow", original)
+
+	def test_uses_the_call_window_from_the_main_window_and_comes_back(self):
+		window, row = self._callWindow()
+		windows = []
+
+		def activate(target):
+			windows.append(target)
+			self.state.foreground = target
+			return True
+
+		self._windowManager(activate)
+		self.module.toggleCallMicrophone()
+		self.assertTrue(self.module.silencesFocus(window, entered=True))
+		self.press(row["mute"])
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertEqual([id(target) for target in windows], [id(window), id(self.main.window)])
+		self.assertEqual(self.messages, ["Mute"])
+		self.assertFalse(self.module.silencesFocus(self.main.message))
+
+	def test_a_second_call_command_presses_its_button_before_the_window_returns(self):
+		window, row = self._callWindow()
+		windows = []
+
+		def activate(target):
+			windows.append(target)
+			self.state.foreground = target
+			return True
+
+		self._windowManager(activate)
+		self.module.toggleCallMicrophone()
+		row["mute"].atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
 		self.module.endCall()
+		# The first command is due to return while the keys of the second are held.
+		self.state.keysDown.add(_VK_MENU)
+		for _step in range(10):
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.assertIs(self.state.foreground, window)
+		self.state.keysDown.clear()
+		row["decline"].atspiStates |= {"focused"}
 		self.runCalls()
-		self.assertEqual(self.messages, ["Switch to the call window first"])
-		self.assertEqual(row["decline"].focusRequests, 0)
+		self.assertEqual(self.state.sent, ["space", "space"])
+		self.assertEqual([id(target) for target in windows], [id(window), id(self.main.window)])
+		self.assertEqual(self.messages, ["Decline"])
+		self.assertFalse(self.module.silencesFocus(self.main.message))
+
+	def _xServer(self, windows, active):
+		"""Stand for an X server with windows given as their class and title by number."""
+		sent = []
+
+		class Window:
+			def __init__(self, number):
+				self.id = number
+
+			def get_wm_class(self):
+				return windows[self.id][0]
+
+			def get_full_property(self, name, kind):
+				values = {
+					"_NET_ACTIVE_WINDOW": [active],
+					"_NET_CLIENT_LIST": list(windows),
+					"_NET_WM_NAME": windows[self.id][1].encode() if self.id in windows else b"",
+				}
+				return types.SimpleNamespace(value=values[name])
+
+			def send_event(self, request, event_mask):
+				sent.append(request["window"].id)
+
+		connection = types.SimpleNamespace(
+			screen=lambda: types.SimpleNamespace(root=Window(0)),
+			intern_atom=lambda name: name,
+			create_resource_object=lambda kind, number: Window(number),
+			flush=lambda: None,
+			close=lambda: None,
+		)
+		event = types.ModuleType("Xlib.protocol.event")
+		event.ClientMessage = lambda **fields: fields
+		protocol = types.ModuleType("Xlib.protocol")
+		protocol.event = event
+		xlib = types.ModuleType("Xlib")
+		xlib.X = types.SimpleNamespace(CurrentTime=0, SubstructureRedirectMask=1, SubstructureNotifyMask=2)
+		xlib.Xatom = types.SimpleNamespace(WINDOW=33)
+		xlib.display = types.SimpleNamespace(Display=lambda: connection)
+		xlib.protocol = protocol
+		for name, stub in (("Xlib", xlib), ("Xlib.protocol", protocol), ("Xlib.protocol.event", event)):
+			previous = sys.modules.get(name)
+			sys.modules[name] = stub
+			if previous is None:
+				self.addCleanup(sys.modules.pop, name, None)
+			else:
+				self.addCleanup(sys.modules.__setitem__, name, previous)
+		return sent
+
+	def test_brings_only_a_window_that_cannot_be_mistaken_to_the_front(self):
+		activate = self.module._press.__globals__["_activateWindow"]
+		call = _Node("frame", "Alice")
+		telegram, other = ("telegram", "Telegram"), ("editor", "Editor")
+		windows = {1: (telegram, "Alice"), 2: (other, "Alice"), 3: (telegram, "Alice")}
+		sent = self._xServer(windows, active=1)
+		self.assertTrue(activate(call))
+		self.assertEqual(sent, [3])
+		# A chat with the same person in a window of its own.
+		windows[4] = (telegram, "Alice")
+		self.assertFalse(activate(call))
+		self.assertEqual(sent, [3])
+
+	def test_stays_where_the_user_went_during_a_call_command(self):
+		window, row = self._callWindow()
+		windows = []
+
+		def activate(target):
+			windows.append(target)
+			self.state.foreground = target
+			return True
+
+		self._windowManager(activate)
+		self.module.endCall()
+		row["decline"].atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.state.foreground = _Node("frame", "Terminal")
+		self.runCalls()
+		self.assertEqual(len(windows), 1)
+		self.assertEqual(self.messages, ["Decline"])
+
+	def test_asks_for_the_call_window_when_it_cannot_be_brought_to_the_front(self):
+		_window, row = self._callWindow()
+		row["decline"].atspiStates |= {"focused"}
+		for accepts in (False, True):
+			with self.subTest(accepts=accepts):
+				self.messages.clear()
+				self._windowManager(lambda window: accepts)
+				self.module.endCall()
+				self.runCalls()
+				self.assertEqual(self.messages, ["Switch to the call window first"])
+				self.assertEqual(self.state.sent, [])
+				self.assertFalse(self.module.silencesFocus(self.main.message))
 
 	def test_takes_no_button_of_the_main_window_for_a_call(self):
 		self.module.endCall()
