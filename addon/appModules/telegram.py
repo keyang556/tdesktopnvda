@@ -814,6 +814,11 @@ def _isRttiClassComponent(component: str) -> bool:
 	return False
 
 
+def _automationId(obj: object) -> str:
+	"""Return the classes of a control and its ancestors, which Telegram gives as its AutomationId."""
+	return _safeStringAttribute(obj, "UIAAutomationId")
+
+
 def _automationIdClassNames(automationId: str) -> tuple[str, ...]:
 	"""Return Telegram's RTTI class components from a UIA AutomationId."""
 	return tuple(
@@ -883,7 +888,7 @@ def _ownClassName(obj: object, automationClasses: tuple[str, ...]) -> str:
 
 def _cleanTelegramControlName(obj: object) -> None:
 	"""Fill missing names for known Telegram controls before NVDA speaks."""
-	automationId = _safeStringAttribute(obj, "UIAAutomationId")
+	automationId = _automationId(obj)
 	providerName = _providerName(obj)
 
 	composerFallback = _COMPOSER_AUTOMATION_ID_NAMES.get(automationId)
@@ -3241,6 +3246,7 @@ def showVersions(addonName: str, addonVersion: str) -> None:
 
 if not _hasUIA:
 	from ._telegramAtSpi import (  # noqa: F811 # pyright: ignore[reportPrivateUsage]
+		_automationId,
 		_cellTexts,
 		_currentName,
 		_elementLeft,

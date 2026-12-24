@@ -19,7 +19,16 @@ class _Node:
 	"""Behave like one of Linda's NVDA objects for an AT-SPI accessible."""
 
 	def __init__(
-		self, role, name="", *children, states=(), interfaces=(), at=(0, 0), identifier="", description=""
+		self,
+		role,
+		name="",
+		*children,
+		states=(),
+		interfaces=(),
+		at=(0, 0),
+		width=40,
+		identifier="",
+		description="",
 	):
 		self.atspiRole = role
 		self.atspiName = self.name = name
@@ -27,7 +36,7 @@ class _Node:
 		self.atspiInterfaces = frozenset(interfaces)
 		self.accessibleId = identifier or "QApplication.Ui::RpWidget"
 		self.description = description
-		self.location = types.SimpleNamespace(left=at[0], top=at[1], width=40)
+		self.location = types.SimpleNamespace(left=at[0], top=at[1], width=width)
 		self.processID = 1
 		self.windowHandle = 0
 		self.appModule = types.SimpleNamespace(appName="telegram", productVersion="")
@@ -619,6 +628,32 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertFalse(self.module.screenReaderModeActive())
 		self.state.windows = [self.state.foreground]
 		self.assertIsNone(self.module.screenReaderModeActive())
+
+	def test_names_the_controls_at_the_top_of_the_main_menu(self):
+		picture = _button("", at=(24, 20), width=48)
+		accounts = _button("", at=(0, 84), width=274)
+		resetScale = _button("", at=(220, 0), width=54)
+		settings = _button("Settings", at=(0, 300), width=274)
+		menu = _Node("filler", "", accounts, resetScale, picture, _Node("filler", "", settings), width=274)
+		for control, name in (
+			(menu, "Main menu"),
+			(picture, "Profile"),
+			(accounts, "Accounts"),
+			(resetScale, ""),
+			(settings, "Settings"),
+		):
+			with self.subTest(name=name):
+				self.module._cleanTelegramControlName(control)
+				self.assertEqual(control.name, name)
+
+	def test_keeps_the_names_telegram_gives(self):
+		picture = _button("Set photo", at=(24, 20), width=48)
+		accounts = _button("Ann", at=(0, 84), width=274)
+		_Node("filler", "", accounts, picture, width=274)
+		for control in (picture, accounts, self.main.player, self.main.close):
+			name = control.name
+			self.module._cleanTelegramControlName(control)
+			self.assertEqual(control.name, name)
 
 	def _callWindow(self):
 		row = {
