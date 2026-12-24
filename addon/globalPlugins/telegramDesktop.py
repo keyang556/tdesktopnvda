@@ -302,9 +302,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if (
 			script in (self.script_reportReplyQuote, self.script_replyToMessage)
 			and not _telegramModule.isOnMessage()
-		) or (script == self.script_editMessage and not _telegramModule.canEditMessage()):
-			# These keys move the caret, press a control or delete elsewhere, where
-			# NVDA has to report what they did, so they are only claimed on a message.
+		) or (
+			(script == self.script_editMessage and not _telegramModule.canEditMessage())
+			or (script == self.script_saveMessageFile and not _telegramModule.canSaveMessageFile())
+			or (script == self.script_showMessageFile and not _telegramModule.canShowMessageFile())
+		):
+			# These keys type, move the caret, press a control, delete or do something of
+			# Telegram's own elsewhere, so they are only claimed on a message they act on.
 			return None
 		return script
 
@@ -492,24 +496,22 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			_runNVDACommandInstead(self, gesture)
 
 	@script(
-		# Translators: The description of a command to open the file of the focused Telegram message.
-		description=_("Play or open the file, photo or video in the current message, or download it"),
-		gesture="kb:alt+o",
+		# Translators: The description of a command to save what is in the focused Telegram message.
+		description=_("Save the files or photos in the current message"),
+		gesture="kb:control+s",
 	)
-	def script_openMessageFile(self, gesture: "inputCore.InputGesture") -> None:
-		if not _telegramIsInForeground() or not _telegramModule.openMessageFile():
-			_passGestureToApplication(gesture)
+	def script_saveMessageFile(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.saveMessageFile():
+			_runNVDACommandInstead(self, gesture)
 
 	@script(
-		# Translators: The description of a command to open the menu for the file of the focused Telegram message.
-		description=_(
-			"Show the menu for the file in the current message, to save it or show it in its folder"
-		),
-		gesture="kb:alt+f",
+		# Translators: The description of a command for the file of the focused Telegram message.
+		description=_("Download the file in the current message, or show it in its folder"),
+		gesture="kb:space",
 	)
-	def script_showMessageFileMenu(self, gesture: "inputCore.InputGesture") -> None:
-		if not _telegramIsInForeground() or not _telegramModule.showMessageFileMenu():
-			_passGestureToApplication(gesture)
+	def script_showMessageFile(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.showMessageFile():
+			_runNVDACommandInstead(self, gesture)
 
 	@script(
 		# Translators: The description of a command to edit the focused Telegram message.

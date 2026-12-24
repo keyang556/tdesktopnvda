@@ -275,6 +275,10 @@ def _findChatFolders() -> Any | None:
 	return next((obj for obj in _walk(api.getForegroundObject()) if _isFolderList(obj)), None)
 
 
+def _isSelected(message: Any) -> bool:
+	return "selected" in _atspiStates(message)
+
+
 def _selectedChild(element: Any) -> Any | None:
 	if _isFolderList(element):
 		# The list passes the focus on to the selected folder itself.
@@ -282,14 +286,14 @@ def _selectedChild(element: Any) -> Any | None:
 	return next((child for child in _children(element) if "selected" in _atspiStates(child)), None)
 
 
-def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
+def _lastMessages(messageList: Any, limit: int) -> tuple[tuple[Any, str], ...]:
 	if not _isShowing(messageList):
 		# Telegram has opened another chat, with a list of its own.
 		raise LookupError("The message list is gone")
 	count = messageList.childCount
 	rows = (messageList.getChild(index) for index in range(max(0, count - limit), count))
 	# The mark above the unread messages is a row too.
-	return tuple(row for row in rows if _atspiRole(row) == "list item")
+	return tuple((row, _currentName(row)) for row in rows if _atspiRole(row) == "list item")
 
 
 def _messageObject(row: Any) -> Any:

@@ -381,9 +381,7 @@ def _loadTelegramModule(*, injectTranslation=True):
 		"config": config,
 		"controlTypes": controlTypes,
 		"core": core,
-		"eventHandler": types.ModuleType("eventHandler"),
 		"keyboardHandler": keyboardHandler,
-		"mouseHandler": types.ModuleType("mouseHandler"),
 		"logHandler": logHandler,
 		"NVDAObjects": nvdaObjects,
 		"NVDAObjects.UIA": uiaModule,
@@ -2289,55 +2287,216 @@ class TelegramMenuCommandTests(unittest.TestCase):
 				self.assertFalse(self.module.silencesFocus(items[0]))
 		self.assertEqual(self.messages, [])
 
-	def _openFile(self, command, *commands):
-		"""Run a file command on a message whose file has these commands in its menu."""
-		module = self.module
-		module._testApi.focusObject.location = (400, 300, 800, 100)
-		module._testApi.foregroundObject.location = (0, 0, 1280, 900)
-		pointer = [5, 5]
-		clicks = []
-		module.winUser.getKeyState = lambda key: 0
-		module.winUser.getCursorPos = lambda: tuple(pointer)
-		module.winUser.setCursorPos = lambda x, y: pointer.__setitem__(slice(None), (x, y))
+	def _chat(self, cells, *commands, saves=("Download Selected",), selectable=True):
+		"""Focus a message with these cells, in a Telegram that takes the keys sent to it.
 
-		def rightClick():
-			# The file is at the right, below the sender's name.
-			onFile = pointer[0] >= 1000 and pointer[1] >= 330
-			clicks.append(("right", onFile))
-			self._openMenu("Reply", *(commands if onFile else ()))
+		Commands are in the menu of the message, and saves in that of the selection.
+		"""
+		module = self.module
+		module._testClient.root = _FakeUIA()
+		module._rowCells = lambda message: dict(cells)
+		module.winUser.getKeyState = lambda key: 0
+		focus = _FakeUIA(role=_Role.LISTITEM, automationId=_CHAT_VIEW_LIST_ID)
+		self.list = _FakeUIA(role=_Role.LIST, automationId=_CHAT_VIEW_LIST_ID, children=[focus])
+		module._testApi.focusObject = focus
+		self.items = {}
 
 		def send(name):
 			self.sent.append(name)
-			module._testClient.root = _FakeUIA()
+			if name == "applications":
+				names = ("Delete Selected", *saves) if _State.SELECTED in focus.states else ("Reply", *commands)
+				self.items.update(zip(names, self._openMenu(*names)))
+			elif name == "escape":
+				module._testClient.root = _FakeUIA()
+			elif name == "control+space" and selectable:
+				focus.states ^= {_State.SELECTED}
 
-		module.mouseHandler.doSecondaryClick = rightClick
-		module.mouseHandler.doPrimaryClick = lambda: clicks.append(("left", tuple(pointer)))
 		module.KeyboardInputGesture = types.SimpleNamespace(
 			fromName=lambda name: types.SimpleNamespace(send=lambda: send(name)),
 		)
-		events = []
-		module.eventHandler.queueEvent = lambda name, obj: events.append(name)
-		self.assertTrue(command())
+		return focus
+
+	def _pressed(self):
+		return [name for name, item in self.items.items() if item.actionCount]
+
+	def test_a_file_or_photo_is_saved_through_the_selection(self):
+		for cells, command in (
+			({"download": "Ready", "filename": "a.pdf"}, "Download Selected"),
+			({"media_type": "Photo", "dimensions": "800x600"}, "Save Selected"),
+		):
+			with self.subTest(cells=cells):
+				self.sent.clear()
+				self.messages.clear()
+				self._chat(cells, saves=(command,))
+				self.assertTrue(self.module.saveMessageFile())
+				self._runTimers()
+				self.assertEqual(self.sent, ["control+space", "applications"])
+				self.assertEqual(self._pressed(), [command])
+				self.assertEqual(self.messages, ["Downloading"])
+				self.assertIsNone(self.module._menuCommand)
+
+	def test_messages_selected_by_the_user_are_saved_together(self):
+		self._chat({"download": "Ready"}).states.add(_State.SELECTED)
+		self.assertTrue(self.module.saveMessageFile())
 		self._runTimers()
-		self.assertEqual(pointer, [5, 5])
-		return clicks, events
+		self.assertEqual(self.sent, ["applications"])
+		self.assertEqual(self._pressed(), ["Download Selected"])
 
-	def test_a_file_is_clicked_where_its_menu_was(self):
-		clicks, _events = self._openFile(self.module.openMessageFile, "Save As...", "Show in Folder")
-		self.assertEqual(clicks[-2:], [("right", True), ("left", (1090, 345))])
-		self.assertEqual([button for button, _where in clicks].count("left"), 1)
-		self.assertEqual(self.messages, ["Opening or downloading"])
+	def test_a_message_that_cannot_be_saved_is_not_left_selected(self):
+		focus = self._chat({"download": "Ready"}, saves=())
+		self.module.saveMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, ["control+space", "applications", "escape", "control+space"])
+		self.assertNotIn(_State.SELECTED, focus.states)
+		self.assertEqual(self._pressed(), [])
+		self.assertEqual(self.messages, ["Unable to save the file in this message"])
 
-	def test_a_download_is_not_cancelled(self):
-		clicks, _events = self._openFile(self.module.openMessageFile, "Cancel Download")
-		self.assertNotIn("left", [button for button, _where in clicks])
+	def test_nothing_is_opened_when_the_message_cannot_be_selected(self):
+		self._chat({"download": "Ready"}, selectable=False)
+		self.module.saveMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, ["control+space"])
+		self.assertEqual(self.messages, ["Unable to save the file in this message"])
+		self.assertIsNone(self.module._menuCommand)
+
+	def test_saving_waits_for_the_keys_of_the_command(self):
+		self._chat({"download": "Ready"})
+		self.module.winUser.getKeyState = lambda key: 0x8000
+		self.module.saveMessageFile()
+		# A held key is kept from Telegram, and does not start again.
+		self.assertTrue(self.module.saveMessageFile())
+		self.assertTrue(self.module.canShowMessageFile())
+		self.assertEqual(len(self.module._testCore.calls), 1)
+		self.assertEqual(self.sent, [])
+		self.module.winUser.getKeyState = lambda key: 0
+		self._runTimers()
+		self.assertEqual(self._pressed(), ["Download Selected"])
+
+	def test_keys_that_stay_held_end_the_command(self):
+		self._chat({"download": "Ready"})
+		self.module.winUser.getKeyState = lambda key: 0x8000
+		self.module.saveMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, [])
+		self.assertIsNone(self.module._menuCommand)
+
+	def test_saving_stops_when_the_user_moves_or_leaves(self):
+		for leave in (
+			lambda: setattr(self.module._testApi, "focusObject", _sentMessage()),
+			lambda: setattr(self.module._testWinUser, "foregroundProcessID", 2),
+		):
+			self.module._testWinUser.foregroundProcessID = 1
+			self.sent.clear()
+			self._chat({"download": "Ready"})
+			self.module.winUser.getKeyState = lambda key: 0x8000
+			self.module.saveMessageFile()
+			leave()
+			self.module.winUser.getKeyState = lambda key: 0
+			self._runTimers()
+			self.assertEqual(self.sent, [])
+			self.assertIsNone(self.module._menuCommand)
+
+	def test_space_shows_a_downloaded_file_in_its_folder(self):
+		self._chat({"download": "Ready", "filename": "a.pdf"}, "Show in Folder", "Save As...")
+		self.assertTrue(self.module.showMessageFile())
+		self._runTimers()
+		self.assertEqual(self.sent, ["applications"])
+		self.assertEqual(self._pressed(), ["Show in Folder"])
+		self.assertEqual(self.messages, [])
+
+	def test_space_downloads_a_file_first(self):
+		self._chat({"download": "Not downloaded", "filename": "a.pdf"}, "Save As...")
+		self.module.showMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, ["applications", "escape", "control+space", "applications"])
+		self.assertEqual(self._pressed(), ["Download Selected"])
+		self.assertEqual(self.messages, ["Downloading"])
+		self.assertIsNone(self.module._menuCommand)
+
+	def test_space_does_not_cancel_a_download(self):
+		self._chat({"download": "Downloading", "filename": "a.pdf"}, "Cancel Download")
+		self.module.showMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, ["applications", "escape"])
+		self.assertEqual(self._pressed(), [])
 		self.assertEqual(self.messages, ["Still downloading"])
 
-	def test_the_menu_of_a_file_stays_open(self):
-		clicks, events = self._openFile(self.module.showMessageFileMenu, "Save As...")
-		self.assertEqual(clicks[-1], ("right", True))
-		self.assertEqual(events, ["gainFocus"])
-		self.assertTrue(self.module._openMenuItems(1))
+	def test_space_is_never_sent_to_a_menu_that_stays_open(self):
+		self._chat({"download": "Ready", "filename": "a.pdf"}, "Save As...")
+		send = self.module.KeyboardInputGesture.fromName
+
+		def fromName(name):
+			if name == "escape":
+				return types.SimpleNamespace(send=lambda: self.sent.append(name))
+			return send(name)
+
+		self.module.KeyboardInputGesture.fromName = fromName
+		self.module.showMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, ["applications", "escape"])
+		self.assertEqual(self.messages, ["Unable to save the file in this message"])
+
+	def test_a_held_key_saves_once(self):
+		self._chat({"download": "Ready"})
+		self.module.saveMessageFile()
+		self._runTimers()
+		self.assertTrue(self.module.saveMessageFile())
+		self._runTimers()
+		self.assertEqual(self.sent, ["control+space", "applications"])
+		self.module._lastFileKey = (self.module._testApi.focusObject.UIAElement, 0.0)
+		self.module._testApi.focusObject.states.clear()
+		self.module._testClient.root = _FakeUIA()
+		self.module.saveMessageFile()
+		self._runTimers()
+		self.assertEqual(self.sent, ["control+space", "applications"] * 2)
+
+	def test_typing_is_not_held_back_by_a_command(self):
+		self._chat({"download": "Ready"}, selectable=False)
+		self.module.saveMessageFile()
+		self.assertTrue(self.module.canShowMessageFile())
+		self.module._testApi.focusObject = _FakeUIA(role=_Role.EDITABLETEXT)
+		self.assertFalse(self.module.canShowMessageFile())
+		self.assertFalse(self.module.canSaveMessageFile())
+
+	def test_a_command_that_fails_to_end_gives_the_keys_back(self):
+		self._chat({})
+		self.module._startMenuCommand()
+		self.assertTrue(self.module.canShowMessageFile())
+		self.module._menuCommandUntil = 0
+		self.assertFalse(self.module.canShowMessageFile())
+		self.assertFalse(self.module.canSaveMessageFile())
+
+	def test_the_keys_are_left_to_telegram_without_a_file(self):
+		file = {"download": "Ready", "filename": "a.pdf"}
+		video = {"download": "Ready", "filename": "a.mp4"}
+		for cells, saves, shows in (
+			({}, False, False),
+			({"media_type": "Call", "duration": "0:10"}, False, False),
+			({"media_type": "Photo", "dimensions": "800x600"}, True, False),
+			({"download": "Ready", "played": "Played", "duration": "0:10"}, True, False),
+			({"download": "Ready", "title": "Song"}, True, False),
+			({"download": "Ready", "filename": "a.OPUS"}, True, False),
+			(video, True, False),
+			({**video, "dimensions": "800x600"}, True, True),
+			(file, True, True),
+		):
+			with self.subTest(cells=cells):
+				self._chat(cells)
+				self.assertIs(self.module.canSaveMessageFile(), saves)
+				self.assertIs(self.module.canShowMessageFile(), shows)
+		self._chat(file)
+		self.list.children.append(
+			_FakeUIA(role=_Role.LISTITEM, automationId=_CHAT_VIEW_LIST_ID, states={_State.SELECTED})
+		)
+		self.assertFalse(self.module.saveMessageFile())
+		self.assertFalse(self.module.showMessageFile())
+		self._chat(file).UIAAutomationId = _CLASSIC_HISTORY_LIST_ID
+		self.assertTrue(self.module.canSaveMessageFile())
+		self.assertFalse(self.module.canShowMessageFile())
+		self.module._testApi.focusObject = _FakeUIA(role=_Role.EDITABLETEXT)
+		self.assertFalse(self.module.saveMessageFile())
+		self.assertFalse(self.module.showMessageFile())
+		self.assertEqual(self.sent, [])
 
 	def test_the_menu_is_awaited(self):
 		self.module.replyToMessage()
@@ -2419,28 +2578,28 @@ class NewMessageTests(unittest.TestCase):
 		test = self
 
 		class Row:
-			CurrentControlType = self.module.UIAHandler.UIA_ListItemControlTypeId
+			CachedControlType = self.module.UIAHandler.UIA_ListItemControlTypeId
 
 			def __init__(self, name):
-				self.CurrentName = name
-
-			def GetCurrentPropertyValue(self, propertyId):
-				return self.CurrentName
+				self.CachedName = name
 
 			def buildUpdatedCache(self, request):
 				return self
 
 		class Walker:
-			def GetLastChildElement(self, element):
+			def GetLastChildElementBuildCache(self, element, request):
 				return test.rows[-1] if test.rows else None
 
-			def GetPreviousSiblingElement(self, element):
+			def GetPreviousSiblingElementBuildCache(self, element, request):
 				index = test.rows.index(element)
 				return test.rows[index - 1] if index else None
 
 		self.Row = Row
 		self.module._uiaHandler = lambda: types.SimpleNamespace(
-			clientObject=types.SimpleNamespace(RawViewWalker=Walker()),
+			clientObject=types.SimpleNamespace(
+				RawViewWalker=Walker(),
+				CreateCacheRequest=lambda: types.SimpleNamespace(AddProperty=lambda propertyId: None),
+			),
 			baseCacheRequest=None,
 		)
 		self.module.UIA = lambda UIAElement: UIAElement
@@ -2448,6 +2607,8 @@ class NewMessageTests(unittest.TestCase):
 		self.read = []
 		self.module._spokenRowName = lambda message, name: name
 		self.module._rowCells = lambda message: {}
+		self.module._elementLeft = lambda element: None if element in self.hidden else 0.0
+		self.hidden = []
 		self.module.ui = types.SimpleNamespace(message=self.read.append)
 
 	def _look(self, *names):
@@ -2488,7 +2649,38 @@ class NewMessageTests(unittest.TestCase):
 		self.assertEqual(self.read, [])
 		front = "call"
 		self._look("Bob\nOne", "Ann\nTwo", "Ann\nThree")
-		self.assertEqual(self.read, ["Ann\nThree"])
+		self.assertEqual(self.read, [])
+
+	def test_the_first_message_of_an_empty_chat_is_read(self):
+		for _step in range(3):
+			self._look()
+		self._look("Bob\nOne")
+		self.assertEqual(self.read, ["Bob\nOne"])
+
+	def test_a_chat_that_was_loading_is_not_read(self):
+		self._look()
+		self._look("Bob\nOne", "Bob\nTwo")
+		self.assertEqual(self.read, [])
+
+	def test_a_hidden_chat_is_not_read(self):
+		self._look("Bob\nOne")
+		self.hidden.append(self.module._watchedMessages.messageList)
+		with self.assertRaises(LookupError):
+			self._look("Bob\nOne", "Bob\nTwo")
+		self.assertIsNone(self.module._watchedMessages)
+		self.assertEqual(self.read, [])
+
+	def test_a_window_without_a_chat_is_searched_again_only_after_the_focus_moves(self):
+		searches = []
+		self.module._findMessageList = lambda: searches.append(1)
+		focus = "chat list"
+		self.module._focusObject = lambda: focus
+		for _step in range(9):
+			self._look()
+		self.assertEqual(len(searches), 3)
+		focus = "message"
+		self._look()
+		self.assertEqual(len(searches), 4)
 
 	def test_a_message_that_changes_is_not_new(self):
 		self._look("Bob\nOne", "Bob\nFile, Downloading")
