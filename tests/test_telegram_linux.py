@@ -1,0 +1,491 @@
+"""The app module as Linda, the port of NVDA to Linux, loads it: without UI Automation."""
+
+from __future__ import annotations
+
+import importlib
+from pathlib import Path
+import sys
+import types
+import unittest
+
+
+ADDON_PATH = Path(__file__).resolve().parents[1] / "addon"
+_VK_MENU = 0x12
+
+
+class _Node:
+	"""Behave like one of Linda's NVDA objects for an AT-SPI accessible."""
+
+	def __init__(
+		self, role, name="", *children, states=(), interfaces=(), at=(0, 0), identifier="", description=""
+	):
+		self.atspiRole = role
+		self.atspiName = self.name = name
+		self.atspiStates = frozenset({"showing", "focusable", *states})
+		self.atspiInterfaces = frozenset(interfaces)
+		self.accessibleId = identifier or "QApplication.Ui::RpWidget"
+		self.description = description
+		self.location = types.SimpleNamespace(left=at[0], top=at[1], width=40)
+		self.processID = 1
+		self.windowHandle = 0
+		self.appModule = types.SimpleNamespace(appName="telegram", productVersion="")
+		self.parent = None
+		self.children = list(children)
+		for child in children:
+			child.parent = self
+		self.focusRequests = 0
+		self.actions = []
+
+	@property
+	def childCount(self):
+		return len(self.children)
+
+	def setFocus(self):
+		self.focusRequests += 1
+
+	def doAction(self, index):
+		self.actions.append(index)
+
+	def hide(self):
+		self.atspiStates -= {"showing"}
+		return self
+
+
+def _loadModule():
+	def module(name, **attributes):
+		stub = types.ModuleType(name)
+		stub.__dict__.update(attributes)
+		return stub
+
+	state = types.SimpleNamespace(focus=None, foreground=None, windows=[], keysDown=set(), sent=[], calls=[])
+	messages: list[str] = []
+	silent = types.SimpleNamespace(debug=lambda *a, **k: None, debugWarning=lambda *a, **k: None)
+	appModules = module("appModules")
+	appModules.__path__ = [str(ADDON_PATH / "appModules")]
+	stubs = {
+		"addonHandler": module(
+			"addonHandler",
+			getCodeAddon=lambda: types.SimpleNamespace(
+				getTranslationsInstance=lambda: types.SimpleNamespace(gettext=lambda text: text),
+			),
+		),
+		"api": module(
+			"api",
+			getFocusObject=lambda: state.focus,
+			getForegroundObject=lambda: state.foreground,
+			getDesktopObject=lambda: types.SimpleNamespace(children=state.windows),
+		),
+		"appModuleHandler": module("appModuleHandler", AppModule=object),
+		"appModules": appModules,
+		"config": module("config", conf={}),
+		"controlTypes": module(
+			"controlTypes",
+			Role=types.SimpleNamespace,
+			State=types.SimpleNamespace,
+		),
+		"core": module(
+			"core",
+			callLater=lambda delay, function, *args: state.calls.append((function, args)),
+		),
+		"keyboardHandler": module(
+			"keyboardHandler",
+			KeyboardInputGesture=types.SimpleNamespace(
+				fromName=lambda name: types.SimpleNamespace(send=lambda: state.sent.append(name)),
+			),
+		),
+		"eventHandler": module(
+			"eventHandler",
+			queueEvent=lambda name, obj: state.sent.append((name, obj)),
+		),
+		"mouseHandler": module(
+			"mouseHandler",
+			doPrimaryClick=lambda: state.click("left"),
+			doSecondaryClick=lambda: state.click("right"),
+		),
+		"linuxPlatform": module("linuxPlatform"),
+		"linuxPlatform.files": module("linuxPlatform.files", startfile=lambda url: state.sent.append(url)),
+		"logHandler": module("logHandler", log=silent),
+		"nvdaBuiltin": module("nvdaBuiltin"),
+		"nvdaBuiltin.appModules": module("nvdaBuiltin.appModules"),
+		"nvdaBuiltin.appModules.telegram": module(
+			"nvdaBuiltin.appModules.telegram",
+			AppModule=type("LindaAppModule", (), {}),
+		),
+		"ui": module("ui", message=messages.append),
+		"winUser": module(
+			"winUser",
+			VK_SHIFT=0x10,
+			VK_CONTROL=0x11,
+			VK_MENU=_VK_MENU,
+			VK_LWIN=0x5B,
+			VK_RWIN=0x5C,
+			getKeyState=lambda key: 0x8000 if key in state.keysDown else 0,
+			getCursorPos=lambda: state.pointer,
+			setCursorPos=lambda x, y: setattr(state, "pointer", (x, y)),
+		),
+		# Linda has neither of these.
+		"comInterfaces": None,
+		"UIAHandler": None,
+	}
+	own = ("appModules.telegram", "appModules._telegramAtSpi")
+	previous = {name: sys.modules.get(name) for name in (*stubs, *own)}
+	sys.modules.update(stubs)
+	try:
+		controlTypes = sys.modules["controlTypes"]
+		controlTypes.Role = _enum("LIST LISTITEM BUTTON MENUITEM POPUPMENU MENU")
+		controlTypes.State = _enum("SELECTED HASPOPUP")
+		telegram = importlib.import_module("appModules.telegram")
+	finally:
+		for name, value in previous.items():
+			if value is None:
+				sys.modules.pop(name, None)
+			else:
+				sys.modules[name] = value
+	return telegram, state, messages
+
+
+def _enum(names):
+	from enum import Enum
+
+	return Enum("Values", names)
+
+
+def _button(name, *children, **kwargs):
+	return _Node("button", name, *children, **kwargs)
+
+
+class _MainWindow:
+	"""Telegram 7.2.10's main window, as its tree is on Linux."""
+
+	def __init__(self):
+		self.folder = _Node("list item", "All chats", states={"selected"})
+		self.folders = _Node("list", "Folders", self.folder, interfaces={"Selection"})
+		self.sideMenu = _Node("push button menu", "Main menu")
+		self.dialogsMenu = _Node("push button menu", "Main menu").hide()
+		self.search = _Node("text", "Search", states={"editable"})
+		self.chat = _Node("list item", "Alice, Hello", states={"selected"})
+		self.chats = _Node("list", "Chats", self.chat, _Node("list item", "Bob"))
+		self.message = _Node("list item", "Hello https://example.com/a")
+		self.messageList = _Node("list", "Messages", self.message, states={"multiselectable"})
+		self.composer = _Node("text", "Write a message...", states={"editable"})
+		self.speed = _button("Playback speed: 1.5x", at=(700, 50))
+		self.playPause = _button("Pause", at=(300, 50))
+		self.close = _button("Close player", at=(760, 50))
+		self.player = _Node(
+			"filler",
+			"",
+			self.playPause,
+			_Node("filler", "", _Node("filler", "", _button("Volume", at=(680, 50)), self.speed)),
+			self.close,
+		)
+		history = _Node(
+			"filler",
+			"",
+			_button("Cancel").hide(),
+			_Node("filler", "", self.messageList),
+			_Node("text", "Write a message...", self.composer),
+		)
+		dialogs = _Node(
+			"filler",
+			"",
+			_Node("filler", "", self.dialogsMenu, _Node("text", "Search", self.search)),
+			_Node("filler", "", _Node("filler", "", self.chats)),
+		)
+		self.window = _Node(
+			"frame",
+			"(3) Alice \u2013 (12)",
+			_Node("filler", "", self.sideMenu, _Node("filler", "", self.folders)),
+			_Node("filler", "", history, self.player, dialogs),
+		)
+
+
+class TelegramLinuxTests(unittest.TestCase):
+	def setUp(self):
+		self.module, self.state, self.messages = _loadModule()
+		self.main = _MainWindow()
+		self.state.foreground = self.main.window
+		self.state.windows = [self.main.window]
+
+	def runCalls(self, limit=500):
+		for _step in range(limit):
+			if not self.state.calls:
+				return
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.fail("the calls never end")
+
+	def press(self, button):
+		"""Give a button the focus a command asked for."""
+		self.assertEqual(button.focusRequests, 1)
+		button.atspiStates |= {"focused"}
+		self.runCalls()
+
+	def test_extends_lindas_own_app_module(self):
+		self.assertEqual(self.module.AppModule.__mro__[1].__name__, "LindaAppModule")
+
+	def test_focuses_the_lists_and_the_message_field(self):
+		for command, target in (
+			(self.module.focusChatList, self.main.chats),
+			(self.module.focusMessageList, self.main.messageList),
+			(self.module.focusChatFolders, self.main.folders),
+			(self.module.focusMessageInput, self.main.composer),
+		):
+			with self.subTest(target=target.name):
+				command()
+				self.assertEqual(target.focusRequests, 1)
+		self.assertEqual(self.messages, [])
+
+	def test_repeats_the_chat_that_already_has_the_focus(self):
+		self.state.focus = self.main.chat
+		self.module.focusChatList()
+		self.assertEqual(self.messages, ["Alice, Hello"])
+		self.assertEqual(self.main.chats.focusRequests, 0)
+
+	def test_does_not_take_the_search_field_for_the_message_field(self):
+		self.main.composer.hide()
+		self.main.composer.parent.hide()
+		self.module.focusMessageInput()
+		self.assertEqual(self.main.search.focusRequests, 0)
+		self.assertEqual(self.messages, ["Message input field not found"])
+
+	def test_reports_controls_telegram_does_not_make_focusable(self):
+		self.main.chats.atspiStates -= {"focusable"}
+		self.module.focusChatList()
+		self.assertEqual(self.messages, ["Chat list not found"])
+
+	def test_presses_the_visible_menu_button_once_the_shortcut_is_released(self):
+		self.state.keysDown = {_VK_MENU}
+		self.module.openMainMenu()
+		self.assertEqual(self.main.dialogsMenu.focusRequests, 0)
+		self.assertEqual(self.main.sideMenu.focusRequests, 1)
+		self.main.sideMenu.atspiStates |= {"focused"}
+		self.assertTrue(self.module.silencesFocus(self.main.sideMenu))
+		for _step in range(3):
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		# Alt+Space would open the window's own menu.
+		self.assertEqual(self.state.sent, [])
+		self.state.keysDown = set()
+		self.runCalls()
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertFalse(self.module.silencesFocus(self.main.sideMenu))
+
+	def test_sends_no_key_when_the_button_never_gets_the_focus(self):
+		self.module.openMainMenu()
+		self.runCalls()
+		self.assertEqual(self.state.sent, [])
+		self.assertEqual(self.messages, ["Main menu is not available"])
+
+	def test_sends_no_key_when_the_user_leaves_the_window(self):
+		self.module.openMainMenu()
+		self.main.sideMenu.atspiStates |= {"focused"}
+		self.state.foreground = _Node("frame", "Terminal")
+		self.runCalls()
+		self.assertEqual(self.state.sent, [])
+
+	def test_changes_the_speed_and_puts_the_focus_back(self):
+		self.state.focus = self.main.message
+		self.module.changePlaybackSpeed()
+		self.press(self.main.speed)
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertEqual(self.messages, ["Playback speed: 1.5x"])
+		self.assertEqual(self.main.message.focusRequests, 1)
+
+	def test_closes_the_player_even_without_a_speed_to_change(self):
+		self.main.speed.hide()
+		self.module.changePlaybackSpeed()
+		self.assertEqual(self.messages, ["Nothing is playing right now"])
+		self.module.closePlayer()
+		self.press(self.main.close)
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertEqual(self.main.playPause.focusRequests, 0)
+
+	def test_reports_that_nothing_plays_when_the_player_is_hidden(self):
+		self.main.player.hide()
+		for control in (self.main.playPause, self.main.speed, self.main.close):
+			control.hide()
+		self.module.closePlayer()
+		self.assertEqual(self.messages, ["Nothing is playing right now"])
+
+	def test_tells_messages_from_chats(self):
+		self.state.focus = self.main.message
+		self.assertTrue(self.module.isOnMessage())
+		self.assertTrue(self.module.canEditMessage())
+		self.main.message.atspiStates |= {"selected"}
+		self.assertFalse(self.module.canEditMessage())
+		self.state.focus = self.main.chat
+		self.assertFalse(self.module.isOnMessage())
+		self.state.focus = self.main.folder
+		self.assertFalse(self.module.isOnMessage())
+
+	def test_opens_the_link_of_a_message(self):
+		self.state.focus = self.main.message
+		self.assertTrue(self.module.showMessageLinks())
+		self.assertEqual(self.state.sent, ["https://example.com/a"])
+
+	def test_replies_through_the_context_menu(self):
+		reply = _Node("menu item", "Reply")
+		popup = _Node("popup menu", "", _Node("filler", "", _Node("menu item", "Copy Text"), reply))
+		self.state.focus = self.main.message
+		self.assertTrue(self.module.replyToMessage())
+		self.assertEqual(self.state.sent, ["applications"])
+		self.state.focus = popup.children[0].children[0]
+		self.runCalls()
+		self.assertEqual(reply.actions, [0])
+		self.assertEqual(self.messages, [])
+
+	def _fileMessage(self, *commands, bubble=(1000, 330, 200, 60)):
+		"""Put a file in the message, whose menu has these commands more than a message's."""
+		focus = self.state.focus = self.main.message
+		focus.location = (400, 300, 800, 100)
+		self.main.window.location = (0, 0, 1280, 900)
+		self.state.pointer = (5, 5)
+		self.clicks = []
+
+		def click(button):
+			x, y = self.state.pointer
+			left, top, width, height = bubble
+			onFile = left <= x < left + width and top <= y < top + height
+			self.clicks.append((button, onFile))
+			if button == "right":
+				names = ("Reply", *commands) if onFile else ("Select",)
+				menu = _Node("popup menu", "", *(_Node("menu item", name) for name in names))
+				self.state.focus = menu.children[0]
+
+		def send(name):
+			self.state.sent.append(name)
+			if name == "escape":
+				self.assertEqual(self.state.focus.atspiRole, "menu item")
+				self.state.focus = focus
+
+		self.state.click = click
+		self.module.KeyboardInputGesture.fromName = lambda name: types.SimpleNamespace(
+			send=lambda: send(name)
+		)
+
+	def test_opens_the_file_of_a_message(self):
+		self._fileMessage("Save As...", "Show in Folder")
+		self.state.keysDown = {_VK_MENU}
+		self.assertTrue(self.module.openMessageFile())
+		function, args = self.state.calls.pop(0)
+		function(*args)
+		# Alt and a click would move the window.
+		self.assertEqual(self.clicks, [])
+		self.state.keysDown = set()
+		self.runCalls()
+		self.assertEqual([click for click in self.clicks if click[0] == "left"], [("left", True)])
+		self.assertEqual(self.clicks[-2:], [("right", True), ("left", True)])
+		self.assertEqual(self.messages, ["Opening or downloading"])
+		self.assertEqual(self.state.pointer, (5, 5))
+		self.assertFalse(self.module.silencesFocus(_Node("menu item", "Reply")))
+
+	def test_does_not_cancel_a_download(self):
+		self._fileMessage("Cancel Download")
+		self.module.openMessageFile()
+		self.runCalls()
+		self.assertNotIn("left", [button for button, _onFile in self.clicks])
+		self.assertEqual(self.messages, ["Still downloading"])
+		self.assertIs(self.state.focus, self.main.message)
+
+	def test_leaves_the_menu_of_the_file_open(self):
+		self._fileMessage("Save As...")
+		self.module.showMessageFileMenu()
+		self.runCalls()
+		self.assertEqual(self.clicks[-1], ("right", True))
+		self.assertEqual(self.state.sent[-1], ("gainFocus", self.state.focus))
+		self.assertEqual(self.state.focus.name, "Reply")
+		self.assertEqual(self.state.pointer, (5, 5))
+
+	def test_never_opens_anything_in_a_message_without_a_file(self):
+		self._fileMessage(bubble=(0, 0, 0, 0))
+		self.module.openMessageFile()
+		self.runCalls()
+		self.assertNotIn("left", [button for button, _onFile in self.clicks])
+		self.assertEqual(self.messages, ["No file found in this message"])
+		self.assertEqual(self.state.pointer, (5, 5))
+
+	def test_stops_looking_for_a_file_when_the_user_leaves(self):
+		self._fileMessage("Save As...", bubble=(0, 0, 0, 0))
+		self.module.openMessageFile()
+		for _step in range(4):
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		count = len(self.clicks)
+		self.state.foreground = _Node("frame", "Terminal")
+		self.state.foreground.processID = 2
+		self.runCalls()
+		self.assertEqual(len(self.clicks), count)
+
+	def test_has_no_file_outside_the_messages(self):
+		self.state.focus = self.main.chat
+		self.assertFalse(self.module.openMessageFile())
+		self.assertFalse(self.module.showMessageFileMenu())
+
+	def test_reads_the_cells_of_a_message(self):
+		name = "Alice\nIn reply to Bob: Meet at 10:30?\nSounds good"
+		cells = (
+			("sender", "Alice"),
+			("reply", "In reply to Bob: Meet at 10:30?"),
+			("message", "Sounds good"),
+		)
+		message = _Node(
+			"list item", name, *(_Node("table cell", text, identifier=key) for key, text in cells)
+		)
+		_Node("list", "Messages", message, states={"multiselectable"})
+		self.state.focus = message
+		self.module.reportReplyQuote()
+		self.assertEqual(self.messages, ["Bob: Meet at 10:30?"])
+		self.assertEqual(
+			self.module._readReply(self.module._rowCells(message), name),
+			"Alice\nIn reply to Bob\nSounds good",
+		)
+
+	def test_ignores_cells_without_identifiers(self):
+		self.main.message.children = [_Node("table cell", "Text")]
+		self.assertEqual(self.module._rowCells(self.main.message), {})
+
+	def test_reads_the_state_of_screen_reader_mode(self):
+		self.assertTrue(self.module.screenReaderModeActive())
+		self.main.sideMenu.atspiStates -= {"focusable"}
+		self.assertFalse(self.module.screenReaderModeActive())
+		self.state.foreground = _Node("frame", "")
+		self.assertIsNone(self.module.screenReaderModeActive())
+
+	def _callWindow(self):
+		row = {
+			"screen": _button("Screen", at=(100, 500)),
+			"camera": _button("Start video", _button("Camera", at=(190, 500)), at=(168, 500)),
+			"decline": _button("Decline", at=(236, 500)),
+			"answer": _button("Accept", at=(304, 500)),
+			"mute": _button("Mute", _button("Output", at=(394, 500)), at=(372, 500)),
+			"add": _button("Add people", at=(440, 500)),
+		}
+		title = _Node("filler", "", _button("Minimize", at=(20, 4)), _button("Close", at=(330, 4)))
+		window = _Node("frame", "Alice", title, *row.values())
+		self.state.windows.append(window)
+		return window, row
+
+	def test_answers_a_call_in_the_window_in_front(self):
+		window, row = self._callWindow()
+		self.state.foreground = window
+		self.module.answerCall()
+		self.press(row["answer"])
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertEqual(self.messages, ["Accept"])
+		self.module.endCall()
+		self.assertEqual(row["decline"].focusRequests, 1)
+
+	def test_asks_for_the_call_window_from_the_main_window(self):
+		_window, row = self._callWindow()
+		self.module.endCall()
+		self.runCalls()
+		self.assertEqual(self.messages, ["Switch to the call window first"])
+		self.assertEqual(row["decline"].focusRequests, 0)
+
+	def test_takes_no_button_of_the_main_window_for_a_call(self):
+		self.module.endCall()
+		self.assertEqual(self.messages, ["Not in a call"])
+
+
+if __name__ == "__main__":
+	unittest.main()

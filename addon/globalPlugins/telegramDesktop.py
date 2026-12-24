@@ -43,6 +43,8 @@ _TELEGRAM_APP_NAME = "telegram"
 _TELEGRAM_PRODUCT_NAME = "telegram desktop"
 _TELEGRAM_EXECUTABLE_NAME = "telegram.exe"
 _UNIGRAM_IDENTIFIER = "unigram"
+# Linux distributions name the executable one of these.
+_TELEGRAM_LINUX_NAMES = ("telegram", "telegram-desktop")
 
 _codeAddon: addonHandler.Addon = addonHandler.getCodeAddon()
 
@@ -82,7 +84,8 @@ def _isTelegramObject(obj: object) -> bool:
 	except Exception:
 		return False
 
-	if _normalizedAppModuleAttribute(appModule, "appName") != _TELEGRAM_APP_NAME:
+	appName = _normalizedAppModuleAttribute(appModule, "appName")
+	if appName not in _TELEGRAM_LINUX_NAMES:
 		return False
 
 	productName = _normalizedAppModuleAttribute(appModule, "productName")
@@ -90,7 +93,15 @@ def _isTelegramObject(obj: object) -> bool:
 	if _UNIGRAM_IDENTIFIER in productName or _UNIGRAM_IDENTIFIER in appPath:
 		return False
 
-	return productName == _TELEGRAM_PRODUCT_NAME and ntpath.basename(appPath) == _TELEGRAM_EXECUTABLE_NAME
+	if appPath.startswith("/"):
+		# A Linux program has no product information; its name was checked above.
+		return True
+
+	return (
+		appName == _TELEGRAM_APP_NAME
+		and productName == _TELEGRAM_PRODUCT_NAME
+		and ntpath.basename(appPath) == _TELEGRAM_EXECUTABLE_NAME
+	)
 
 
 def _foregroundObject() -> object | None:
@@ -473,6 +484,26 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def script_replyToMessage(self, gesture: "inputCore.InputGesture") -> None:
 		if not _telegramIsInForeground() or not _telegramModule.replyToMessage():
 			_runNVDACommandInstead(self, gesture)
+
+	@script(
+		# Translators: The description of a command to open the file of the focused Telegram message.
+		description=_("Play or open the file, photo or video in the current message, or download it"),
+		gesture="kb:alt+o",
+	)
+	def script_openMessageFile(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.openMessageFile():
+			_passGestureToApplication(gesture)
+
+	@script(
+		# Translators: The description of a command to open the menu for the file of the focused Telegram message.
+		description=_(
+			"Show the menu for the file in the current message, to save it or show it in its folder"
+		),
+		gesture="kb:alt+f",
+	)
+	def script_showMessageFileMenu(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.showMessageFileMenu():
+			_passGestureToApplication(gesture)
 
 	@script(
 		# Translators: The description of a command to edit the focused Telegram message.

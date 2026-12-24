@@ -293,6 +293,18 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		)
 		self.assertEqual(self.module.GlobalPlugin.script_toggleCallCamera.gestures, ["kb:alt+v"])
 
+	def test_recognises_telegram_on_linux(self):
+		for appName, appPath, expected in (
+			("telegram", "/usr/bin/Telegram", True),
+			("telegram-desktop", "/usr/bin/telegram-desktop", True),
+			("firefox", "/usr/bin/firefox", False),
+			("telegram-desktop", r"C:\Other\telegram-desktop.exe", False),
+			("telegram", "", False),
+		):
+			with self.subTest(appName=appName, appPath=appPath):
+				obj = _FakeObject(appName, appName, appPath)
+				self.assertIs(self.module._isTelegramObject(obj), expected)
+
 	def test_every_default_gesture_is_used_once(self):
 		gestures = [
 			gesture

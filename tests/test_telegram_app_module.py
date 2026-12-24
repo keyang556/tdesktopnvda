@@ -310,6 +310,8 @@ def _loadTelegramModule(*, injectTranslation=True):
 	)
 
 	winUser = types.ModuleType("winUser")
+	for number, key in enumerate(("SHIFT", "CONTROL", "MENU", "LWIN", "RWIN")):
+		setattr(winUser, f"VK_{key}", number)
 	winUser.title = ""
 	winUser.getWindowText = lambda handle: winUser.title
 	winUser.foregroundProcessID = 1
@@ -379,7 +381,9 @@ def _loadTelegramModule(*, injectTranslation=True):
 		"config": config,
 		"controlTypes": controlTypes,
 		"core": core,
+		"eventHandler": types.ModuleType("eventHandler"),
 		"keyboardHandler": keyboardHandler,
+		"mouseHandler": types.ModuleType("mouseHandler"),
 		"logHandler": logHandler,
 		"NVDAObjects": nvdaObjects,
 		"NVDAObjects.UIA": uiaModule,

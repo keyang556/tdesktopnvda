@@ -10,22 +10,35 @@ from __future__ import annotations
 import os
 import re
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any, NamedTuple, cast
 
 import addonHandler
 import api
 import appModuleHandler
-from comInterfaces.UIAutomationClient import IUIAutomationInvokePattern, tagPOINT
 import config
 import controlTypes
 import core
+import eventHandler
 from keyboardHandler import KeyboardInputGesture
 from logHandler import log
-from NVDAObjects.UIA import UIA
+import mouseHandler
 import ui
-import UIAHandler
 import winUser
+
+try:
+	from comInterfaces.UIAutomationClient import IUIAutomationInvokePattern, tagPOINT
+	from NVDAObjects.UIA import UIA
+	import UIAHandler
+except ImportError:
+	# Linda, the port of NVDA to Linux, has no UI Automation. The functions that
+	# need it are replaced at the end of this module.
+	_hasUIA = False
+	# This module takes the place of Linda's own for Telegram, so it extends that one.
+	from nvdaBuiltin.appModules.telegram import AppModule as _BaseAppModule
+else:
+	_hasUIA = True
+	_BaseAppModule = appModuleHandler.AppModule
 
 
 # Qualified loading from the companion global plug-in can execute this module
@@ -346,6 +359,179 @@ _EDIT_COMMANDS = frozenset(
 		"수정",
 	),
 )
+# The commands that Telegram adds to the menu of a message only over its file, photo
+# or recording: lng_context_save_file and its variants, lng_context_show_in_folder
+# and lng_context_cancel_download, from the same export.
+_SAVE_COMMANDS = frozenset(
+	(
+		"Anomena i desa...",
+		"Boshqa nomda saqlash...",
+		"Enregistrer l'audio",
+		"Enregistrer l'image",
+		"Enregistrer la vidéo",
+		"Enregistrer le vocal",
+		"Enregistrer sous...",
+		"Farklı Kaydet…",
+		"Fərqli yadda saxla…",
+		"Gardar como…",
+		"Gem som...",
+		"Gem som…",
+		"Guardar Arquivo Como...",
+		"Guardar Imagem Como...",
+		"Guardar Mensagem de Voz Como...",
+		"Guardar Vídeo Como...",
+		"Guardar como…",
+		"Guardar Áudio Como...",
+		"Lagre som…",
+		"Lưu thành…",
+		"Mentés másként...",
+		"Opslaan als...",
+		"Saglabāt kā…",
+		"Salva come...",
+		"Salvar Como...",
+		"Salvează ca...",
+		"Salvesta nimega…",
+		"Save As...",
+		"Sačuvaj kao…",
+		"Shrani kot …",
+		"Simpan Sebagai ...",
+		"Simpan Sebagai...",
+		"Spara som ...",
+		"Spara som..",
+		"Spara som...",
+		"Speichern unter...",
+		"Spremi kao...",
+		"Tallenna nimellä...",
+		"Uložit jako...",
+		"Uložiť ako...",
+		"Uložiť ako…",
+		"Zapisz jako…",
+		"Įrašyti kaip…",
+		"Αποθήκευση ως…",
+		"Запази като…",
+		"Захаваць як...",
+		"Зберегти як...",
+		"Сачувај као...",
+		"Сақтау",
+		"Сақтау...",
+		"Сохранить как...",
+		"Պահպանել որպես…",
+		"שמור בשם...",
+		"ذخیره به عنوان...",
+		"इस रूप में सहेजें…",
+		"यस रूपमा सेभ गर्नुहोस्…",
+		"บันทึกเป็น…",
+		"შენახვა როგორც…",
+		"保存为…",
+		"另存为……",
+		"另存為…",
+		"名前をつけて保存",
+		"다른 이름으로 저장...",
+	),
+)
+_SHOW_IN_FOLDER_COMMANDS = frozenset(
+	(
+		"Afficher le dossier",
+		"Amosar no cartafol",
+		"Arată în dosar",
+		"Hiện thư mục",
+		"Im Ordner anzeigen",
+		"Joylashgan jildini ochish",
+		"Klasörde Göster",
+		"Megjelenítés mappában",
+		"Mostra nella cartella",
+		"Mostra-ho a la carpeta",
+		"Mostrar en la carpeta",
+		"Mostrar na Pasta",
+		"Näita kaustas",
+		"Näytä kansiossa",
+		"Pokaż w folderze",
+		"Prikaži u folderu",
+		"Prikaži u mapi",
+		"Prikaži v mapi",
+		"Qovluqda göstər",
+		"Rodyti aplanke",
+		"Rādīt mapē",
+		"Show in Folder",
+		"Tampilkan dalam Folder",
+		"Tunjuk dalam Folder",
+		"Vis i mappe",
+		"Visa i mapp",
+		"Weergeven in map",
+		"Zobrazit ve složce",
+		"Zobraziť v priečinku",
+		"Εμφάνιση στον φάκελο",
+		"Бумадан көру",
+		"Открыть папку с файлом",
+		"Паказаць у папцы",
+		"Покажи в папката",
+		"Показати в теці",
+		"Прикажи у фасцикли",
+		"Ցուցադրել թղթապանակում",
+		"הצג בתקייה",
+		"نمایش در پوشه",
+		"फ़ोल्डर में दिखाएँ",
+		"फोल्डरमा देखाउनुहोस्",
+		"แสดงในโฟลเดอร์",
+		"საქაღალდეში ჩვენება",
+		"フォルダを開く",
+		"在資料夾中顯示",
+		"打开文件夹",
+		"폴더에서 보기",
+	),
+)
+_CANCEL_DOWNLOAD_COMMANDS = frozenset(
+	(
+		"Annuler le téléchargement",
+		"Annulla il download",
+		"Annuller download",
+		"Anulează descărcarea",
+		"Anuluj pobieranie",
+		"Atcelt lejupielādi",
+		"Atšaukti atsisiuntimą",
+		"Avbryt hämtning",
+		"Avbryt nedlasting",
+		"Batal Muat Turun",
+		"Batalkan Unduhan",
+		"Cancel Download",
+		"Cancelar Download",
+		"Cancelar a descarga",
+		"Cancelar descarga",
+		"Cancel·la la baixada",
+		"Download abbrechen",
+		"Download annuleren",
+		"Endirməni ləğv et",
+		"Hủy tải về",
+		"Keskeytä lataus",
+		"Letöltés megszakítása",
+		"Otkaži preuzimanje",
+		"Prekini preuzimanje",
+		"Prekliči prenos",
+		"Tühista allalaadimine",
+		"Yuklab olishni bekor qilish",
+		"Zrušit stahování",
+		"Zrušiť sťahovanie",
+		"İndirmeyi İptal Et",
+		"Ακύρωση λήψης",
+		"Жүктеуді тоқтату",
+		"Откажи преузимање",
+		"Отмени изтеглянето",
+		"Отменить загрузку",
+		"Скасаваць спампоўванне",
+		"Скасувати завантаження",
+		"Չեղարկել ներբեռնումը",
+		"בטל הורדה",
+		"لغو دانلود",
+		"डाउनलोड रद्द करें",
+		"डाउनलोड रद्द गर्नुहोस्",
+		"ยกเลิกดาวน์โหลด",
+		"ჩამოტვირთვის გაუქმება",
+		"ダウンロードを中止する",
+		"取消下載",
+		"取消下载",
+		"다운로드 취소",
+	),
+)
 # Telegram's own words for "Seen" and "Reply", as its messages showed them.
 _learnedSeenTexts: set[str] = set()
 _learnedReplyCommands: set[str] = set()
@@ -358,6 +544,21 @@ _DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2066\u2067\u2068\u2069\
 # How often, and how many times, to look for the context menu of a message.
 _MENU_POLL_MS = 50
 _MENU_POLLS = 30
+# Telegram opens the menu of a click at once, or not at all.
+_FILE_MENU_POLLS = 6
+# Where to look for the file of a message, in pixels: this far from either side of
+# its row, which is past the sender's photo, and at every step down it. A file is
+# 60 pixels high, and a sender's name, a quote and a forward mark can be above it.
+_FILE_INSET = 110
+_FILE_STEP = 30
+_FILE_ROWS = 8
+_MODIFIER_KEYS = (
+	winUser.VK_SHIFT,
+	winUser.VK_CONTROL,
+	winUser.VK_MENU,
+	winUser.VK_LWIN,
+	winUser.VK_RWIN,
+)
 # NVDA gets the focus events of a pressed player button, and of the focus put
 # back after it, once the command is done. They are kept silent for this long.
 _QUIET_PRESS_SECONDS = 0.5
@@ -1147,6 +1348,12 @@ def _elementName(element: Any) -> str:
 	return value if isinstance(value, str) else ""
 
 
+def _currentName(element: Any) -> str:
+	"""Return the name a live element has now."""
+	name = _rawElementProperty(element, UIAHandler.UIA_NamePropertyId)
+	return name if isinstance(name, str) else ""
+
+
 def _setElementFocus(element: Any) -> bool:
 	try:
 		element.SetFocus()
@@ -1166,6 +1373,21 @@ def _invokeElement(element: Any) -> bool:
 	except Exception:
 		log.debugWarning("Telegram main-menu InvokePattern failed", exc_info=True)
 		return False
+
+
+def _press(element: Any, done: Callable[[bool], None]) -> None:
+	"""Press a control, and call done with whether that succeeded."""
+	done(_invokeElement(element))
+
+
+def _pressTakesFocus(obj: object) -> bool:
+	"""Return whether obj has the focus only for a command to press it."""
+	return False
+
+
+def _isInForegroundWindow(element: Any) -> bool:
+	"""Return whether a control can be pressed where it is. UI Automation needs no window in front."""
+	return True
 
 
 def _foregroundObject() -> object | None:
@@ -1239,7 +1461,7 @@ def _focusObject() -> object | None:
 		return None
 
 
-class AppModule(appModuleHandler.AppModule):
+class AppModule(_BaseAppModule):
 	"""Label Telegram's unnamed controls.
 
 	The add-on's commands are not defined here. NVDA would then list them in the
@@ -1293,9 +1515,15 @@ def openMainMenu() -> None:
 	# subtree lookup as a real execution fallback, not just a lookup fallback.
 	fallbackButton = _findTelegramMainMenuButton(root) if root is not None else None
 	log.debug("Telegram Alt+M subtree candidate found: %s", fallbackButton is not None)
-	if fallbackButton is not None and _invokeElement(fallbackButton):
-		return
-	ui.message(_("Main menu is not available"))
+
+	def pressed(succeeded: bool) -> None:
+		if not succeeded:
+			ui.message(_("Main menu is not available"))
+
+	if fallbackButton is None:
+		pressed(False)
+	else:
+		_press(fallbackButton, pressed)
 
 
 def _telegramCallPanel() -> _CallPanelButtons:
@@ -1307,7 +1535,7 @@ def _telegramCallPanel() -> _CallPanelButtons:
 	return _CallPanelButtons()
 
 
-def _pressCallButton(button: Any | None) -> bool:
+def _pressCallButton(button: Any | None, failure: str) -> None:
 	"""Press a call control, reporting the action in Telegram's own wording.
 
 	Each of these buttons is named after what pressing it does, so the name is
@@ -1315,13 +1543,20 @@ def _pressCallButton(button: Any | None) -> bool:
 	Telegram's own update of that name.
 	"""
 	if button is None:
-		return False
+		ui.message(failure)
+		return
 	name = _elementName(button)
-	if not _invokeElement(button):
-		return False
-	if name:
-		ui.message(name)
-	return True
+	if not _isInForegroundWindow(button):
+		# Translators: Reported on Linux when a call command is used while another window than the call's is in front.
+		ui.message(_("Switch to the call window first"))
+		return
+
+	def pressed(succeeded: bool) -> None:
+		text = name if succeeded else failure
+		if text:
+			ui.message(text)
+
+	_press(button, pressed)
 
 
 def answerCall() -> None:
@@ -1335,12 +1570,8 @@ def answerCall() -> None:
 	# and hides the microphone button - requiring the microphone too keeps
 	# this command from placing that pending call instead of reporting there
 	# is nothing to answer.
-	if (
-		buttons.declineCancel is None
-		or buttons.microphone is None
-		or not _pressCallButton(buttons.answerHangup)
-	):
-		ui.message(_("No incoming call"))
+	isRinging = buttons.declineCancel is not None and buttons.microphone is not None
+	_pressCallButton(buttons.answerHangup if isRinging else None, _("No incoming call"))
 
 
 def endCall() -> None:
@@ -1349,20 +1580,17 @@ def endCall() -> None:
 	# While a call rings, the shared button answers it, so the separate decline
 	# button is the one that hangs up.
 	target = buttons.declineCancel if buttons.declineCancel is not None else buttons.answerHangup
-	if not _pressCallButton(target):
-		ui.message(_("Not in a call"))
+	_pressCallButton(target, _("Not in a call"))
 
 
 def toggleCallMicrophone() -> None:
 	"""Mute or unmute the microphone in Telegram's call."""
-	if not _pressCallButton(_telegramCallPanel().microphone):
-		ui.message(_("Not in a call"))
+	_pressCallButton(_telegramCallPanel().microphone, _("Not in a call"))
 
 
 def toggleCallCamera() -> None:
 	"""Turn the camera on or off in Telegram's call."""
-	if not _pressCallButton(_telegramCallPanel().camera):
-		ui.message(_("Not in a call"))
+	_pressCallButton(_telegramCallPanel().camera, _("Not in a call"))
 
 
 def _findByAutomationId(
@@ -1410,23 +1638,31 @@ def _selectedChild(element: Any) -> Any | None:
 	return _findFirstElement(element, UIAHandler.TreeScope_Children, [condition], useCache=False)
 
 
-def focusMessageList() -> None:
-	"""Move focus to the messages of the open chat, where Telegram last had it."""
-	messages = _findByAutomationId(
+def _findMessageList() -> Any | None:
+	return _findByAutomationId(
 		UIAHandler.UIA_ListControlTypeId,
 		lambda classes: bool(classes) and classes[-1] in _MESSAGE_LIST_CLASS_NAMES,
 	)
+
+
+def focusMessageList() -> None:
+	"""Move focus to the messages of the open chat, where Telegram last had it."""
+	messages = _findMessageList()
 	if messages is None or not _setElementFocus(messages):
 		# Translators: Reported when no chat is open in Telegram.
 		ui.message(_("Message list not found"))
 
 
-def focusChatFolders() -> None:
-	"""Move focus to the selected chat folder in Telegram's side bar."""
-	folders = _findByAutomationId(
+def _findChatFolders() -> Any | None:
+	return _findByAutomationId(
 		UIAHandler.UIA_ListControlTypeId,
 		lambda classes: bool(classes) and classes[-1].endswith("::TabListLayout"),
 	)
+
+
+def focusChatFolders() -> None:
+	"""Move focus to the selected chat folder in Telegram's side bar."""
+	folders = _findChatFolders()
 	# Telegram passes focus given to the list itself on to the selected folder.
 	target = (_selectedChild(folders) or folders) if folders is not None else None
 	if target is None or not _setElementFocus(target):
@@ -1441,9 +1677,13 @@ def _isMessageInput(classes: tuple[str, ...]) -> bool:
 	)
 
 
+def _findMessageInput() -> Any | None:
+	return _findByAutomationId(UIAHandler.UIA_EditControlTypeId, _isMessageInput)
+
+
 def focusMessageInput() -> None:
 	"""Move focus to the field where a message is written."""
-	field = _findByAutomationId(UIAHandler.UIA_EditControlTypeId, _isMessageInput)
+	field = _findMessageInput()
 	if field is None or not _setElementFocus(field):
 		# Translators: Reported when the open Telegram chat has no field to write a message in.
 		ui.message(_("Message input field not found"))
@@ -1470,16 +1710,22 @@ def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
 	global _quietPress
 	focus = _uiaElement(_focusObject())
 	_quietPress = _QuietPress(button, focus, time.monotonic() + _QUIET_PRESS_SECONDS)
-	if not _invokeElement(button):
-		_quietPress = None
-		# Translators: Reported when neither a voice message nor music is playing in Telegram.
-		ui.message(_("Nothing is playing right now"))
-		return
-	text = announcement()
-	if focus is not None:
-		_setElementFocus(focus)
-	if text:
-		ui.message(text)
+
+	def pressed(succeeded: bool) -> None:
+		global _quietPress
+		if not succeeded:
+			_quietPress = None
+			# Translators: Reported when neither a voice message nor music is playing in Telegram.
+			ui.message(_("Nothing is playing right now"))
+			return
+		_quietPress = _QuietPress(button, focus, time.monotonic() + _QUIET_PRESS_SECONDS)
+		text = announcement()
+		if focus is not None:
+			_setElementFocus(focus)
+		if text:
+			ui.message(text)
+
+	_press(button, pressed)
 
 
 def silencesFocus(obj: object, *, entered: bool = False) -> bool:
@@ -1491,6 +1737,8 @@ def silencesFocus(obj: object, *, entered: bool = False) -> bool:
 	):
 		# The context menu a command opened, which closes again at once.
 		return True
+	if _pressTakesFocus(obj):
+		return True
 	press = _quietPress
 	if press is None or time.monotonic() > press.until:
 		return False
@@ -1500,31 +1748,34 @@ def silencesFocus(obj: object, *, entered: bool = False) -> bool:
 	return _sameUIAElement(element, press.button) or _sameUIAElement(element, press.focus)
 
 
-def changePlaybackSpeed() -> None:
-	"""Switch the playback speed, and report it in Telegram's own wording."""
-	button = _findByAutomationId(
+def _findSpeedButton() -> Any | None:
+	return _findByAutomationId(
 		UIAHandler.UIA_ButtonControlTypeId,
 		lambda classes: classes[-1:] == ("Media::Player::SpeedButton",),
 	)
-	if button is None:
-		ui.message(_("Nothing is playing right now"))
-		return
-
-	def newSpeed() -> str:
-		name = _rawElementProperty(button, UIAHandler.UIA_NamePropertyId)
-		return name if isinstance(name, str) else ""
-
-	_pressKeepingFocus(button, newSpeed)
 
 
-def closePlayer() -> None:
-	"""Close the player of voice messages and music."""
+def _findPlayerCloseButton() -> Any | None:
 	# Play, previous and next are the player's own buttons too, on its left.
-	button = _findByAutomationId(
+	return _findByAutomationId(
 		UIAHandler.UIA_ButtonControlTypeId,
 		lambda classes: classes[-2:] == ("Media::Player::Widget", "Ui::IconButton"),
 		rightmost=True,
 	)
+
+
+def changePlaybackSpeed() -> None:
+	"""Switch the playback speed, and report it in Telegram's own wording."""
+	button = _findSpeedButton()
+	if button is None:
+		ui.message(_("Nothing is playing right now"))
+		return
+	_pressKeepingFocus(button, lambda: _currentName(button))
+
+
+def closePlayer() -> None:
+	"""Close the player of voice messages and music."""
+	button = _findPlayerCloseButton()
 	if button is None:
 		ui.message(_("Nothing is playing right now"))
 		return
@@ -1535,6 +1786,13 @@ def closePlayer() -> None:
 def _normalizedCommand(text: str) -> str:
 	"""Return a menu command without direction marks, shortcut and case."""
 	return text.translate(_DIRECTION_MARKS).partition("\t")[0].strip().casefold()
+
+
+def _normalizedCommands(names: Iterable[str]) -> frozenset[str]:
+	return frozenset(map(_normalizedCommand, names))
+
+
+_FILE_COMMANDS = _normalizedCommands(_SAVE_COMMANDS | _SHOW_IN_FOLDER_COMMANDS | _CANCEL_DOWNLOAD_COMMANDS)
 
 
 def _foregroundProcessID() -> int:
@@ -1595,7 +1853,7 @@ def _runMenuCommand(names: Iterable[str], failure: str) -> None:
 	command is dropped, so that nothing is pressed in another application.
 	"""
 	global _menuCommand
-	wanted = frozenset(_normalizedCommand(name) for name in names)
+	wanted = _normalizedCommands(names)
 	command = _menuCommand = object()
 	processID: int = cast(Any, _focusObject()).processID
 
@@ -1624,12 +1882,10 @@ def _runMenuCommand(names: Iterable[str], failure: str) -> None:
 				finish(False)
 			return
 		for item in items:
-			name = _rawElementProperty(item, UIAHandler.UIA_NamePropertyId)
-			if isinstance(name, str) and _normalizedCommand(name) in wanted:
-				if _invokeElement(item):
-					finish(True)
-					return
-				break
+			if _normalizedCommand(_currentName(item)) in wanted:
+				# A menu item is pressed at once on every platform.
+				_press(item, finish)
+				return
 		if _foregroundProcessID() == processID:
 			KeyboardInputGesture.fromName("escape").send()
 		finish(False)
@@ -1657,12 +1913,7 @@ def canEditMessage() -> bool:
 	focus = cast(Any, _focusObject())
 	if controlTypes.State.SELECTED in _safeStates(focus):
 		return False
-	try:
-		messages = _usableElement(
-			_uiaHandler().clientObject.RawViewWalker.GetParentElement(_uiaElement(focus))
-		)
-	except Exception:
-		return True
+	messages = _messageListOf(focus)
 	return messages is None or _selectedChild(messages) is None
 
 
@@ -1672,6 +1923,163 @@ def editMessage() -> bool:
 		return False
 	# Translators: Reported when the focused Telegram message cannot be edited.
 	_runMenuCommand(_EDIT_COMMANDS, _("Unable to edit this message"))
+	return True
+
+
+def _filePoints(message: Any) -> tuple[tuple[int, int], ...]:
+	"""Return where on the screen the file of a message can be, from the top down.
+
+	A message has the bounds of its whole row, and nothing says where in it the
+	file is drawn. The bubble is at one side of the row, and the file in it comes
+	after the sender and the quoted message, but before the caption.
+	"""
+	left, top, width, height = message.location
+	window = cast(Any, _foregroundObject()).location
+	bottom = min(top + height, window[1] + window[3])
+	top = max(top, window[1])
+	inset = min(_FILE_INSET, width // 2)
+	columns = (left + inset, left + width - inset)
+	rows = range(top + _FILE_STEP // 2, bottom, _FILE_STEP)[:_FILE_ROWS]
+	return tuple((x, y) for y in rows for x in columns)
+
+
+def _withMessageFile(action: Callable[[frozenset[str], Callable[[], None]], None]) -> None:
+	"""Open Telegram's menu for the file of the focused message, and call action.
+
+	Telegram has no key and no accessible action for a file, a photo or a video,
+	and its menu has the commands for them only when the file itself is clicked.
+	So the right mouse button is tried down the message until the menu has one of
+	those commands. Action gets the commands and a function to end with.
+	"""
+	global _menuCommand
+	message = cast(Any, _focusObject())
+	processID: int = message.processID
+	command = _menuCommand = object()
+	pointer = winUser.getCursorPos()
+	try:
+		points = _filePoints(message)
+	except Exception:
+		log.debugWarning("Telegram message has no usable location", exc_info=True)
+		points = ()
+
+	def finish() -> None:
+		winUser.setCursorPos(*pointer)
+		core.callLater(_MENU_POLL_MS, release)
+
+	def release() -> None:
+		global _menuCommand
+		if _menuCommand is command:
+			_menuCommand = None
+
+	def isCurrent() -> bool:
+		if _menuCommand is command and _foregroundProcessID() in (0, processID):
+			return True
+		if _menuCommand is command:
+			finish()
+		return False
+
+	def start(remaining: int) -> None:
+		# Alt and a click move the window on many Linux desktops.
+		if not isCurrent():
+			return
+		if not any(winUser.getKeyState(key) & 0x8000 for key in _MODIFIER_KEYS):
+			move(0)
+		elif remaining > 1:
+			core.callLater(_MENU_POLL_MS, start, remaining - 1)
+		else:
+			finish()
+
+	def move(index: int) -> None:
+		if not isCurrent():
+			return
+		if index == len(points):
+			finish()
+			# Translators: Reported when the focused Telegram message has no file, photo, video or recording.
+			ui.message(_("No file found in this message"))
+			return
+		winUser.setCursorPos(*points[index])
+		core.callLater(_MENU_POLL_MS, click, index)
+
+	def click(index: int) -> None:
+		if isCurrent():
+			mouseHandler.doSecondaryClick()
+			core.callLater(_MENU_POLL_MS, poll, index, _FILE_MENU_POLLS)
+
+	def poll(index: int, remaining: int) -> None:
+		if not isCurrent():
+			return
+		items = _openMenuItems(processID)
+		if items:
+			commands = frozenset(_normalizedCommand(_currentName(item)) for item in items)
+			if commands & _FILE_COMMANDS:
+				action(commands, finish)
+			else:
+				_closeMenu(processID, lambda: move(index + 1))
+		elif remaining > 1:
+			core.callLater(_MENU_POLL_MS, poll, index, remaining - 1)
+		else:
+			move(index + 1)
+
+	core.callLater(_MENU_POLL_MS, start, _MENU_POLLS)
+
+
+def _closeMenu(processID: int, done: Callable[[], None]) -> None:
+	"""Close the open context menu, and call done once it is gone."""
+
+	def poll(remaining: int) -> None:
+		if remaining and _openMenuItems(processID):
+			core.callLater(_MENU_POLL_MS, poll, remaining - 1)
+		else:
+			done()
+
+	KeyboardInputGesture.fromName("escape").send()
+	core.callLater(_MENU_POLL_MS, poll, _FILE_MENU_POLLS)
+
+
+def openMessageFile() -> bool:
+	"""Click the file of the focused message. Returns False when focus is not on one.
+
+	Telegram plays a recording, shows a photo or video, and opens a file, or
+	downloads it when it has not been downloaded yet.
+	"""
+	if not isOnMessage():
+		return False
+	processID: int = cast(Any, _focusObject()).processID
+
+	def act(commands: frozenset[str], finish: Callable[[], None]) -> None:
+		def click() -> None:
+			if _foregroundProcessID() == processID and not _openMenuItems(processID):
+				mouseHandler.doPrimaryClick()
+				# Translators: Reported when the file of a Telegram message is opened, or its download starts.
+				ui.message(_("Opening or downloading"))
+			core.callLater(_MENU_POLL_MS, finish)
+
+		def stop() -> None:
+			finish()
+			# Translators: Reported when the file of a Telegram message cannot be opened yet.
+			ui.message(_("Still downloading"))
+
+		# A click on a file that is being downloaded would cancel that.
+		isDownloading = bool(commands & _normalizedCommands(_CANCEL_DOWNLOAD_COMMANDS))
+		_closeMenu(processID, stop if isDownloading else click)
+
+	_withMessageFile(act)
+	return True
+
+
+def showMessageFileMenu() -> bool:
+	"""Open the menu for the file of the focused message. Returns False when focus is not on one."""
+	if not isOnMessage():
+		return False
+
+	def act(_commands: frozenset[str], finish: Callable[[], None]) -> None:
+		global _menuCommand
+		# The menu stays open, so its focus is announced after all.
+		_menuCommand = None
+		finish()
+		eventHandler.queueEvent("gainFocus", _focusObject())
+
+	_withMessageFile(act)
 	return True
 
 
@@ -1746,31 +2154,38 @@ def _isSeenText(text: str) -> bool:
 	return text in _learnedSeenTexts or text in _SEEN_TEXTS
 
 
-def _rowCells(obj: object) -> dict[str, str]:
-	"""Return the parts of a message or chat by the identifier of their cells.
+def _cellTexts(obj: object) -> Iterator[tuple[str, str, str]]:
+	"""Yield the identifier, the text and the label of each cell of a message or chat.
 
 	All of them come from one request, as this runs whenever focus moves to a row.
 	"""
 	element = _uiaElement(obj)
 	if element is None:
-		return {}
+		return
+	request = _uiaHandler().clientObject.CreateCacheRequest()
+	request.AddProperty(UIAHandler.UIA_NamePropertyId)
+	request.AddProperty(UIAHandler.UIA_AutomationIdPropertyId)
+	request.AddProperty(UIAHandler.UIA_FullDescriptionPropertyId)
+	request.TreeScope = UIAHandler.TreeScope_Children
+	# The cells are only read, so no live reference to them is needed.
+	request.AutomationElementMode = UIAHandler.AutomationElementMode_None
+	children = _usableElement(element.BuildUpdatedCache(request).GetCachedChildren())
+	for index in range(children.Length if children is not None else 0):
+		cell = children.GetElement(index)
+		yield (
+			cell.GetCachedPropertyValue(UIAHandler.UIA_AutomationIdPropertyId),
+			cell.GetCachedPropertyValue(UIAHandler.UIA_NamePropertyId),
+			cell.GetCachedPropertyValue(UIAHandler.UIA_FullDescriptionPropertyId),
+		)
+
+
+def _rowCells(obj: object) -> dict[str, str]:
+	"""Return the parts of a message or chat by the identifier of their cells."""
 	cells: dict[str, str] = {}
 	try:
-		request = _uiaHandler().clientObject.CreateCacheRequest()
-		request.AddProperty(UIAHandler.UIA_NamePropertyId)
-		request.AddProperty(UIAHandler.UIA_AutomationIdPropertyId)
-		request.AddProperty(UIAHandler.UIA_FullDescriptionPropertyId)
-		request.TreeScope = UIAHandler.TreeScope_Children
-		# The cells are only read, so no live reference to them is needed.
-		request.AutomationElementMode = UIAHandler.AutomationElementMode_None
-		children = _usableElement(element.BuildUpdatedCache(request).GetCachedChildren())
-		for index in range(children.Length if children is not None else 0):
-			cell = children.GetElement(index)
-			identifier = cell.GetCachedPropertyValue(UIAHandler.UIA_AutomationIdPropertyId)
-			text = cell.GetCachedPropertyValue(UIAHandler.UIA_NamePropertyId)
+		for identifier, text, label in _cellTexts(obj):
 			if isinstance(identifier, str) and identifier and isinstance(text, str) and text:
 				cells.setdefault(identifier, text)
-				label = cell.GetCachedPropertyValue(UIAHandler.UIA_FullDescriptionPropertyId)
 				if isinstance(label, str):
 					_learnTelegramWords(identifier, text, label)
 	except Exception:
@@ -1831,6 +2246,10 @@ def _readReply(cells: dict[str, str], name: str) -> str:
 	return f"{before}{after}"[1:]
 
 
+def _windowTitle() -> str:
+	return winUser.getWindowText(cast(Any, _foregroundObject()).windowHandle) or ""
+
+
 def _chatTitle() -> str:
 	"""Return the title of the foreground window, which names the open chat.
 
@@ -1839,7 +2258,7 @@ def _chatTitle() -> str:
 	Windows keeps the title, so Telegram is not asked for it.
 	"""
 	try:
-		title = winUser.getWindowText(cast(Any, _foregroundObject()).windowHandle) or ""
+		title = _windowTitle()
 	except Exception:
 		return ""
 	return re.sub(r"^\(\d+\) ", "", title.translate(_DIRECTION_MARKS).strip())
@@ -2081,15 +2500,19 @@ def _redactedLink(url: str) -> str:
 	return f"{parts['scheme']}{parts['slashes']}{parts['authority'].rpartition('@')[2]}"
 
 
+def _startFile(url: str) -> None:
+	os.startfile(url)
+
+
 def _openMessageLink(url: str) -> None:
-	"""Open a link through its Windows-registered handler."""
+	"""Open a link through the handler the system has for it."""
 	if not url.casefold().startswith(_OPENABLE_SCHEMES):
 		# linksFromMessageText only produces these schemes; refuse anything else.
 		ui.message(_("Unable to open link"))
 		return
 	log.debug("Telegram opening message link for %s", _redactedLink(url))
 	try:
-		os.startfile(url)
+		_startFile(url)
 	except Exception:
 		ui.message(_("Unable to open link"))
 
@@ -2161,8 +2584,8 @@ def showMessageLinks() -> bool:
 	if focus is None or not isTelegramMessage(focus):
 		return False
 	element = _uiaElement(focus)
-	text = _rawElementProperty(element, UIAHandler.UIA_NamePropertyId) if element is not None else None
-	if not isinstance(text, str) or not text:
+	text = _currentName(element) if element is not None else ""
+	if not text:
 		text = _safeStringAttribute(focus, "name")
 	links = linksFromMessageText(text)
 	log.debug("Telegram message holds %d link(s)", len(links))
@@ -2308,3 +2731,43 @@ def showVersions(addonName: str, addonVersion: str) -> None:
 	except Exception:
 		log.exception("Telegram version window failed to open")
 		ui.message(text)
+
+
+if not _hasUIA:
+	from ._telegramAtSpi import (  # noqa: F811 # pyright: ignore[reportPrivateUsage]
+		_cellTexts,
+		_currentName,
+		_elementLeft,
+		_elementName,
+		_findChatFolders,
+		_findChatListItem,
+		_findMessageInput,
+		_findMessageList,
+		_findPlayerCloseButton,
+		_findSpeedButton,
+		_findTelegramChatList,
+		_findTelegramMainMenuButton,
+		_findTelegramMainMenuButtonFromPoints,
+		_foregroundProcessID,
+		_hasDeviceSelectionCorner,
+		_isChatRow,
+		_isDeviceSelectionCorner,
+		_isInForegroundWindow,
+		_isMessageRow,
+		_isNamedList,
+		_messageListOf,
+		_openMenuItems,
+		_press,
+		_pressTakesFocus,
+		_providerName,
+		_sameUIAElement,
+		_selectedChild,
+		_setElementFocus,
+		_startFile,
+		_telegramMainWindow,
+		_uiaElement,
+		_visibleCallButtons,
+		_windowTitle,
+		isTelegramMessage,
+		screenReaderModeActive,
+	)
