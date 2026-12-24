@@ -18,7 +18,7 @@ Telegram Desktop Accessibility is an add-on for Telegram Desktop, for NVDA on Wi
 * `Left Arrow` on a reply reads who wrote the original message and all of its text, as in UnigramPlus: "Bob: Meet at 10:30?". It does so whichever way replies are read.
 * `Enter` on a message replies to it, and `Backspace` edits it. While messages are selected, `Backspace` still deletes them, as in Telegram.
 * New messages in the open chat are read as they arrive, while Telegram is in the foreground. Your own are not. It can be turned off in the add-on's settings.
-* `Alt+O` on a message plays or opens its file, photo, video or recording, or downloads it first; press it again once it is downloaded. `Alt+F` opens Telegram's menu for the file, with Save As, Show in Folder and Cancel Download. Telegram offers neither from the keyboard, so the add-on moves the mouse to the file, clicks, and puts the mouse back. A voice message, music or a round video also plays and pauses with `Space`, which is Telegram's own key.
+* `Ctrl+S` on a message saves its file, photo, video or recording, and all of them when the message has several. `Space` on a file downloads it, or shows it in its folder once it is downloaded. Both use Telegram's own menu, and the mouse is not moved. On any other message, while other messages are selected, and everywhere else, both keys reach Telegram unchanged: `Space` still plays and pauses a voice message, music or a round video, and `Ctrl+S` in the message composer is still Telegram's own.
 * `Alt+S` switches the playback speed of a voice message and reports the new speed, and `Alt+E` closes the audio player. Focus stays where it is.
 * The reading adjustments of UnigramPlus for messages and the chat list are available, each with its own setting. Those that leave something out of the chat list are off by default.
 * `Alt+Y`, `Alt+N`, `Alt+A` and `Alt+V` answer a call, decline or end it, mute or unmute the microphone, and turn the camera on or off. Each of them reports the action in Telegram's own wording, so it follows Telegram's display language.
@@ -128,6 +128,10 @@ To use different keys, open NVDA menu > Preferences > Input Gestures, expand the
 |---|---|---|
 | **Enter** | Add-on | Reply to the focused message |
 | **Backspace** | Add-on | Edit the focused message |
+| **Ctrl+S** | Add-on | Save the files or photos in the focused message, or in the selected messages when it is one of them |
+| **Space** | Add-on | Download the file in the focused message, or show it in its folder |
+| **Space** | Telegram Desktop | Play or pause the focused voice message, music or round video |
+| **Ctrl+Space** | Telegram Desktop | Select the focused message |
 | **Ctrl+Up / Ctrl+Down** | Telegram Desktop | Reply to a message |
 | **Ctrl+Down / Esc** | Telegram Desktop | Cancel a reply |
 | **Up** | Telegram Desktop | Edit the last message sent |
@@ -199,6 +203,12 @@ To use different keys, open NVDA menu > Preferences > Input Gestures, expand the
 | **Upload a picture and click its preview** | Telegram Desktop | Edit media |
 | **Right-click the Send button** | Telegram Desktop | Send silently or schedule a message |
 
+## Known Limitations
+
+* When a message has several files or photos, `Ctrl+S` saves all of them. It is not yet possible to download only one of them, such as the third of five files. If you need only the first file, press the Applications key or `Shift+F10` on the message and choose Save As. That works in the new chat view, which Telegram Desktop uses by default since 7.3.4, and not for photos. `Space` shows the first file in its folder, or downloads all of them if the first has not been downloaded.
+* The add-on cannot open a photo, video or document inside Telegram, because Telegram offers no way to do so from the keyboard. Save it, or show it in its folder, and open it from there.
+* In Telegram's classic chat view, `Space` does not act on files, because the menu there does not tell whether a file has been downloaded. `Ctrl+S` works in both views.
+
 ## Implementation
 
 Telegram Desktop's patched Qt accessibility provider exposes RTTI-based UIA class names. The add-on identifies the chat list as `Dialogs::InnerWidget`, allowing it to work independently of the localized accessible name. The main menu command finds Telegram's native button by UIA point hit-testing near the top-left corner, supporting both `Dialogs::Widget` and folder-sidebar layouts, then falls back to the existing provider-side subtree query.
@@ -208,6 +218,8 @@ Telegram's call panel builds every control as a `Ui::CallButton`, laid out as sc
 Telegram gives each part of a message a cell of its own, such as the sender, the message replied to, the text and the time. Since Telegram Desktop 7.5.4 every cell carries a fixed identifier, exposed as its UIA AutomationId, and holds the text of its part as its name. The add-on finds a reply by its `reply` cell alone, so replies are recognised in every display language, and a colon in a message, a sender's name or a forward source is never taken for a reply. Telegram words that cell as "In reply to {name}: {text}" and has no separate cell for the name, so the name is taken to end at the first colon: a name that has a colon itself is cut there, with the rest of it read as part of the original message. Where a translation has no colon, reading like Unigram keeps Telegram's reading. When reading like LINE MR, the original message goes before the line that opens with the text of the `delivery` cell. For `Left Arrow`, the add-on knows Telegram's translations of that wording and leaves out all but the name and the text. In a language whose wording it does not know, it reads the whole cell. Either way, no part of the original message is lost.
 
 The reading adjustments use the same identifiers, in messages and in the chat list, so nothing is guessed from the order or wording of the parts. Only "Seen" shares its cell with other states, but Telegram labels that cell "Seen" whatever the state is, so a message has been read when the text of the cell equals its label. The add-on learns the word this way for the chat list, which has no such label; until a read message has been met, it recognises the word there by Telegram's translations. The navigation and player commands find their target by the class path in its AutomationId. `Enter` and `Backspace` open the message's context menu and choose Reply or Edit by the words of the command, because the menu has no identifiers. "Reply" is learned from the label of the `reply` cell, with Telegram's translations for when that is not enough; "Edit" appears in no label, so only its translations can find it.
+
+`Ctrl+S` and `Space` are claimed only when the cells of the focused message show a file or a photo, which their identifiers tell in every display language. To save, the add-on selects the message with Telegram's `Ctrl+Space`, waits until Telegram reports it as selected, and chooses Download Selected or Save Selected from the message's menu. Telegram selects all the files of a message together, and its menu has no command for a photo, and only one for the first of several files, unless the mouse is on them. `Space` chooses Show in Folder from the menu, and saves in the same way when that command is missing. The menu has no identifiers, so these commands are found by Telegram's translations. No position on the screen is used.
 
 Telegram exposes no property for its screen reader mode, but keeps a bar at the top of each main window for exactly as long as the mode is active. The bar has no accessible name, so `NVDA+Alt+V` looks for its class directly inside the window, and no translated text is involved. Hidden widgets are not in the UIA tree, so a readable window without the bar means that the mode is disabled. The Telegram version comes from the program file.
 

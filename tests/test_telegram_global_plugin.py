@@ -177,6 +177,9 @@ def _loadGlobalPluginModule():
 	telegramModule.canEditMessage = lambda: telegramModule.replyQuoteApplies and telegramModule.editApplies
 	telegramModule.replyToMessage = lambda: telegramModule.replyQuoteApplies
 	telegramModule.editMessage = lambda: telegramModule.canEditMessage()
+	for name in ("SaveMessageFile", "ShowMessageFile"):
+		setattr(telegramModule, f"can{name}", lambda: telegramModule.replyQuoteApplies)
+		setattr(telegramModule, name[0].lower() + name[1:], lambda: telegramModule.replyQuoteApplies)
 	# Whether focus is on a message, so Left Arrow, Enter and Backspace are the add-on's.
 	telegramModule.replyQuoteApplies = True
 	telegramModule.isOnMessage = lambda: telegramModule.replyQuoteApplies
@@ -535,12 +538,14 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		plugin.script_showVersions(outside)
 		self.assertEqual((calls, outside.sent), ([], 1))
 
-	def test_enter_and_backspace_are_claimed_only_on_a_message(self):
+	def test_the_keys_for_a_message_are_claimed_only_on_one(self):
 		plugin = self.module.GlobalPlugin()
 		module = self.module._testTelegramModule
 		for command, key in (
 			(plugin.script_replyToMessage, "kb:enter"),
 			(plugin.script_editMessage, "kb:backspace"),
+			(plugin.script_saveMessageFile, "kb:control+s"),
+			(plugin.script_showMessageFile, "kb:space"),
 		):
 			with self.subTest(key=key):
 				self.assertEqual(command.gestures, [key])

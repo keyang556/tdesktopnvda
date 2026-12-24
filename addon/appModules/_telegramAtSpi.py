@@ -32,6 +32,8 @@ _MAX_PARENT_STEPS = 16
 _PRESS_POLL_MS = 20
 # Two seconds, as the keys of the command itself have to be released first.
 _PRESS_POLLS = 100
+# The time Telegram gets to take a key before the focus may move on.
+_KEY_MS = 200
 _MODIFIER_KEYS = (
 	winUser.VK_SHIFT,
 	winUser.VK_CONTROL,
@@ -46,6 +48,8 @@ _ROW_TOLERANCE = 4
 
 # The button being pressed. Telegram has to focus it, which is not to be announced.
 _pressedButton: Any | None = None
+# Stands for the last command that presses a button. A newer one takes over from it.
+_lastPress: object | None = None
 
 
 def _atspiRole(obj: Any) -> str:
@@ -263,8 +267,12 @@ def _press(element: Any, done: Callable[[bool], None]) -> None:
 	so a button is focused and pressed with Space. Space is not sent before the
 	button has the focus, as it would go to another control, nor while a key of
 	the command is still held, as Alt+Space opens the window's menu.
+
+	The key and a move of the focus reach Telegram in different ways, so done is
+	called some time after the key. It is not called once a newer command presses
+	a button, which reports the result instead.
 	"""
-	global _pressedButton
+	global _lastPress, _pressedButton
 	if _atspiRole(element) == "menu item":
 		try:
 			element.doAction(0)
@@ -278,28 +286,30 @@ def _press(element: Any, done: Callable[[bool], None]) -> None:
 		done(False)
 		return
 	_pressedButton = element
+	_lastPress = press = object()
 
 	def finish(succeeded: bool) -> None:
+		if _lastPress is not press:
+			return
 		# NVDA can get the focus event of the button after the key is sent.
 		core.callLater(_PRESS_POLL_MS * 5, release)
 		done(succeeded)
 
 	def release() -> None:
 		global _pressedButton
-		if _pressedButton is element:
+		if _lastPress is press:
 			_pressedButton = None
 
 	def poll(remaining: int) -> None:
-		if _pressedButton is not element:
-			# Another command has pressed something else since.
-			done(False)
-		elif not _isInForegroundWindow(element):
+		if _lastPress is not press:
+			return
+		if not _isInForegroundWindow(element):
 			finish(False)
 		elif "focused" in _atspiStates(element) and not any(
 			winUser.getKeyState(key) & 0x8000 for key in _MODIFIER_KEYS
 		):
 			KeyboardInputGesture.fromName("space").send()
-			finish(True)
+			core.callLater(_KEY_MS, finish, True)
 		elif remaining > 1:
 			core.callLater(_PRESS_POLL_MS, poll, remaining - 1)
 		else:
@@ -328,6 +338,10 @@ def _findChatFolders() -> Any | None:
 	return next((obj for obj in _walk(api.getForegroundObject()) if _isFolderList(obj)), None)
 
 
+def _isSelected(message: Any) -> bool:
+	return "selected" in _atspiStates(message)
+
+
 def _selectedChild(element: Any) -> Any | None:
 	if _isFolderList(element):
 		# The list passes the focus on to the selected folder itself.
@@ -335,18 +349,14 @@ def _selectedChild(element: Any) -> Any | None:
 	return next((child for child in _children(element) if "selected" in _atspiStates(child)), None)
 
 
-def _messageCount(messageList: Any) -> int:
+def _lastMessages(messageList: Any, limit: int) -> tuple[tuple[Any, str], ...]:
 	if not _isShowing(messageList):
 		# Telegram has opened another chat, with a list of its own.
 		raise LookupError("The message list is gone")
-	return messageList.childCount
-
-
-def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
 	count = messageList.childCount
 	rows = (messageList.getChild(index) for index in range(max(0, count - limit), count))
 	# The mark above the unread messages is a row too.
-	return tuple(row for row in rows if _atspiRole(row) == "list item")
+	return tuple((row, _currentName(row)) for row in rows if _atspiRole(row) == "list item")
 
 
 def _messageObject(row: Any) -> Any:
