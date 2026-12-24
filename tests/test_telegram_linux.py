@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import importlib
+import os
 from pathlib import Path
 import sys
+import tempfile
 import types
 import unittest
 
@@ -540,6 +542,19 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.state.focus = self.main.chat
 		self.assertFalse(self.module.saveMessageFile())
 		self.assertFalse(self.module.showMessageFile())
+
+	@unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs Linux")
+	def test_reads_the_version_from_the_open_log(self):
+		self.main.window.processID = os.getpid()
+		self.assertEqual(self.module._telegramVersion(), "")
+		with tempfile.TemporaryDirectory() as folder, open(Path(folder, "log.txt"), "w+b") as telegramLog:
+			telegramLog.write(b"[2026.12.24 01:00:00] Launched version: 7002010, install beta: [FALSE]\n")
+			telegramLog.flush()
+			self.assertEqual(self.module._telegramVersion(), "7.2.10")
+
+	def test_has_no_version_without_the_process(self):
+		self.main.window.processID = 0
+		self.assertEqual(self.module._telegramVersion(), "")
 
 	def test_reads_the_cells_of_a_message(self):
 		name = "Alice\nIn reply to Bob: Meet at 10:30?\nSounds good"

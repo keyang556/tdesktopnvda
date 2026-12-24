@@ -16,6 +16,7 @@ place in the tree instead, which do not depend on Telegram's display language.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+import os
 import re
 from typing import Any
 
@@ -43,6 +44,9 @@ _MODIFIER_KEYS = (
 )
 # The speed button's name ends in the speed, such as "1.5x", in every language.
 _SPEED = re.compile(r"\d(?:[.,]\d+)?x\b")
+# Telegram's log starts with this line, as "Launched version: 7002010" for 7.2.10.
+_LAUNCHED_VERSION = re.compile(rb"Launched version: (\d+)")
+_LOG_START_BYTES = 4096
 # Buttons of one row can differ by a pixel or two when the display is scaled.
 _ROW_TOLERANCE = 4
 
@@ -560,6 +564,32 @@ def _openMenuItems(processID: int) -> tuple[Any, ...]:
 			# As the menu opens, its items do not count as showing yet.
 			return tuple(obj for obj in _walk(ancestor, hidden=True) if _atspiRole(obj) == "menu item")
 	return ()
+
+
+def _telegramVersion() -> str:
+	"""Return the version from the log Telegram keeps open, or "" if unreadable.
+
+	A Linux program carries no version, and each kind of package keeps it, and
+	the log, in another place. The open file is the same for all of them.
+	"""
+	files = f"/proc/{_foregroundProcessID()}/fd"
+	try:
+		for name in os.listdir(files):
+			path = f"{files}/{name}"
+			try:
+				if os.path.basename(os.readlink(path)) != "log.txt":
+					continue
+				with open(path, "rb") as telegramLog:
+					match = _LAUNCHED_VERSION.search(telegramLog.read(_LOG_START_BYTES))
+			except OSError:
+				# Telegram has closed the file since.
+				continue
+			if match is not None:
+				version = int(match[1])
+				return f"{version // 1000000}.{version // 1000 % 1000}.{version % 1000}"
+	except OSError:
+		log.debugWarning("Telegram's open files could not be read", exc_info=True)
+	return ""
 
 
 def screenReaderModeActive() -> bool | None:

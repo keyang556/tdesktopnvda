@@ -3275,6 +3275,7 @@ if not _hasUIA:
 		_setElementFocus,
 		_startFile,
 		_telegramMainWindow,
+		_telegramVersion,
 		_uiaElement,
 		_visibleCallButtons,
 		_windowTitle,
