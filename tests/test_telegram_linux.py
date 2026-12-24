@@ -96,15 +96,6 @@ def _loadModule():
 				fromName=lambda name: types.SimpleNamespace(send=lambda: state.sent.append(name)),
 			),
 		),
-		"eventHandler": module(
-			"eventHandler",
-			queueEvent=lambda name, obj: state.sent.append((name, obj)),
-		),
-		"mouseHandler": module(
-			"mouseHandler",
-			doPrimaryClick=lambda: state.click("left"),
-			doSecondaryClick=lambda: state.click("right"),
-		),
 		"linuxPlatform": module("linuxPlatform"),
 		"linuxPlatform.files": module("linuxPlatform.files", startfile=lambda url: state.sent.append(url)),
 		"logHandler": module("logHandler", log=silent),
@@ -123,8 +114,6 @@ def _loadModule():
 			VK_LWIN=0x5B,
 			VK_RWIN=0x5C,
 			getKeyState=lambda key: 0x8000 if key in state.keysDown else 0,
-			getCursorPos=lambda: state.pointer,
-			setCursorPos=lambda x, y: setattr(state, "pointer", (x, y)),
 		),
 		# Linda has neither of these.
 		"comInterfaces": None,
@@ -294,6 +283,33 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self.messages, ["Playback speed: 1.5x"])
 		self.assertEqual(self.main.message.focusRequests, 1)
 
+	def test_puts_the_focus_back_only_after_telegram_took_the_key(self):
+		self.state.focus = self.main.message
+		self.module.changePlaybackSpeed()
+		self.main.speed.atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.assertEqual((self.main.message.focusRequests, self.messages), (0, []))
+		self.main.speed.atspiName = "Playback speed: 2x"
+		self.runCalls()
+		self.assertEqual((self.main.message.focusRequests, self.messages), (1, ["Playback speed: 2x"]))
+
+	def test_a_repeated_player_command_takes_over_from_the_first(self):
+		self.state.focus = self.main.message
+		self.module.changePlaybackSpeed()
+		self.main.speed.atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.state.focus = self.main.speed
+		self.module.changePlaybackSpeed()
+		self.runCalls()
+		self.assertEqual(self.state.sent, ["space", "space"])
+		self.assertEqual(self.main.message.focusRequests, 1)
+		self.assertEqual(self.messages, ["Playback speed: 1.5x"])
+		self.assertFalse(self.module.silencesFocus(self.main.playPause))
+
 	def test_closes_the_player_even_without_a_speed_to_change(self):
 		self.main.speed.hide()
 		self.module.changePlaybackSpeed()
@@ -432,132 +448,65 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.module.stopWatchingMessages()
 		self.runCalls(limit=2)
 
-	def _fileMessage(self, *commands, bubble=(1000, 330, 200, 60)):
-		"""Put a file in the message, whose menu has these commands more than a message's."""
+	def _fileMessage(self, *commands, fileName="a.pdf"):
+		"""Focus a file, whose menu has these commands, in a Telegram that takes the keys sent to it."""
 		focus = self.state.focus = self.main.message
-		focus.location = (400, 300, 800, 100)
-		self.main.window.location = (0, 0, 1280, 900)
-		self.state.pointer = (5, 5)
-		self.clicks = []
-
-		def click(button):
-			x, y = self.state.pointer
-			left, top, width, height = bubble
-			onFile = left <= x < left + width and top <= y < top + height
-			self.clicks.append((button, onFile))
-			if button == "right":
-				names = ("Reply", *commands) if onFile else ("Select",)
-				menu = _Node("popup menu", "", *(_Node("menu item", name) for name in names))
-				self.state.focus = menu.children[0]
+		focus.children = [
+			_Node("table cell", "Ready", identifier="download"),
+			_Node("table cell", fileName, identifier="filename"),
+		]
+		self.items = []
 
 		def send(name):
 			self.state.sent.append(name)
-			if name == "escape":
-				self.assertEqual(self.state.focus.atspiRole, "menu item")
+			if name == "applications":
+				isSelected = "selected" in focus.atspiStates
+				names = ("Delete Selected", "Download Selected") if isSelected else ("Reply", *commands)
+				self.items = [_Node("menu item", item) for item in names]
+				_Node("popup menu", "", *self.items)
+				self.state.focus = self.items[0]
+			elif name == "escape":
 				self.state.focus = focus
+			elif name == "control+space":
+				focus.atspiStates ^= {"selected"}
 
-		self.state.click = click
 		self.module.KeyboardInputGesture.fromName = lambda name: types.SimpleNamespace(
 			send=lambda: send(name)
 		)
 
-	def test_opens_the_file_of_a_message(self):
-		self._fileMessage("Save As...", "Show in Folder")
+	def _pressed(self):
+		return [item.name for item in self.items if item.actions]
+
+	def test_saves_the_file_of_a_message(self):
+		self._fileMessage()
 		self.state.keysDown = {_VK_MENU}
-		self.assertTrue(self.module.openMessageFile())
-		function, args = self.state.calls.pop(0)
-		function(*args)
-		# Alt and a click would move the window.
-		self.assertEqual(self.clicks, [])
+		self.assertTrue(self.module.saveMessageFile())
+		self.assertEqual(self.state.sent, [])
 		self.state.keysDown = set()
 		self.runCalls()
-		self.assertEqual([click for click in self.clicks if click[0] == "left"], [("left", True)])
-		self.assertEqual(self.clicks[-2:], [("right", True), ("left", True)])
-		self.assertEqual(self.messages, ["Opening or downloading"])
-		self.assertEqual(self.state.pointer, (5, 5))
-		self.assertFalse(self.module.silencesFocus(_Node("menu item", "Reply")))
+		self.assertEqual(self.state.sent, ["control+space", "applications"])
+		self.assertEqual(self._pressed(), ["Download Selected"])
+		self.assertEqual(self.messages, ["Downloading"])
 
-	def test_opens_the_file_where_it_was_confirmed_when_the_pointer_moves(self):
+	def test_shows_or_downloads_the_file_of_a_message(self):
 		self._fileMessage("Save As...", "Show in Folder")
-		click = self.state.click
-
-		def moved(button):
-			click(button)
-			if button == "right":
-				# The user moves the pointer while the menu is being checked.
-				self.state.pointer = (9, 9)
-
-		self.state.click = moved
-		self.module.openMessageFile()
+		self.assertTrue(self.module.showMessageFile())
 		self.runCalls()
-		self.assertEqual([click for click in self.clicks if click[0] == "left"], [("left", True)])
-		self.assertEqual(self.messages, ["Opening or downloading"])
-		self.assertEqual(self.state.pointer, (5, 5))
-
-	def test_does_not_click_when_the_chat_scrolls(self):
+		self.assertEqual(self._pressed(), ["Show in Folder"])
+		self.state.sent.clear()
 		self._fileMessage("Save As...")
-		click = self.state.click
-
-		def scrolled(button):
-			click(button)
-			if self.state.focus.atspiRole == "menu item" and self.clicks[-1][1]:
-				self.scrollNext = True
-
-		self.scrollNext = False
-		self.state.click = scrolled
-		self.module.openMessageFile()
-		for _step in range(200):
-			if not self.state.calls:
-				break
-			function, args = self.state.calls.pop(0)
-			function(*args)
-			if self.scrollNext and self.state.focus is self.main.message:
-				self.main.message.location = (400, 250, 800, 100)
-		self.assertNotIn("left", [button for button, _onFile in self.clicks])
-		self.assertEqual(self.messages, ["The message has moved, try again"])
-		self.assertEqual(self.state.pointer, (5, 5))
-
-	def test_does_not_cancel_a_download(self):
-		self._fileMessage("Cancel Download")
-		self.module.openMessageFile()
+		self.module._lastFileKey = (None, None, 0.0)
+		self.assertTrue(self.module.showMessageFile())
 		self.runCalls()
-		self.assertNotIn("left", [button for button, _onFile in self.clicks])
-		self.assertEqual(self.messages, ["Still downloading"])
-		self.assertIs(self.state.focus, self.main.message)
+		self.assertEqual(self.state.sent, ["applications", "escape", "control+space", "applications"])
+		self.assertEqual(self._pressed(), ["Download Selected"])
 
-	def test_leaves_the_menu_of_the_file_open(self):
-		self._fileMessage("Save As...")
-		self.module.showMessageFileMenu()
-		self.runCalls()
-		self.assertEqual(self.clicks[-1], ("right", True))
-		self.assertEqual(self.state.sent[-1], ("gainFocus", self.state.focus))
-		self.assertEqual(self.state.focus.name, "Reply")
-		self.assertEqual(self.state.pointer, (5, 5))
-
-	def test_never_opens_anything_in_a_message_without_a_file(self):
-		self._fileMessage(bubble=(0, 0, 0, 0))
-		self.module.openMessageFile()
-		self.runCalls()
-		self.assertNotIn("left", [button for button, _onFile in self.clicks])
-		self.assertEqual(self.messages, ["No file found in this message"])
-		self.assertEqual(self.state.pointer, (5, 5))
-
-	def test_stops_looking_for_a_file_when_the_user_leaves(self):
-		self._fileMessage("Save As...", bubble=(0, 0, 0, 0))
-		self.module.openMessageFile()
-		for _step in range(4):
-			function, args = self.state.calls.pop(0)
-			function(*args)
-		count = len(self.clicks)
-		self.state.foreground = _Node("frame", "Terminal")
-		self.state.foreground.processID = 2
-		self.runCalls()
-		self.assertEqual(len(self.clicks), count)
-
-	def test_has_no_file_outside_the_messages(self):
+	def test_leaves_the_keys_alone_without_a_file(self):
+		self._fileMessage(fileName="song.mp3")
+		self.assertFalse(self.module.showMessageFile())
 		self.state.focus = self.main.chat
-		self.assertFalse(self.module.openMessageFile())
-		self.assertFalse(self.module.showMessageFileMenu())
+		self.assertFalse(self.module.saveMessageFile())
+		self.assertFalse(self.module.showMessageFile())
 
 	def test_reads_the_cells_of_a_message(self):
 		name = "Alice\nIn reply to Bob: Meet at 10:30?\nSounds good"
@@ -686,6 +635,96 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self.state.sent, ["space"])
 		self.assertIs(self.state.foreground, self.main.window)
 		self.assertEqual(self.messages, [])
+
+	def test_a_second_call_command_presses_its_button_before_the_window_returns(self):
+		window, row = self._callWindow()
+		windows = []
+
+		def activate(target):
+			windows.append(target)
+			self.state.foreground = target
+			return True
+
+		self._windowManager(activate)
+		self.module.toggleCallMicrophone()
+		row["mute"].atspiStates |= {"focused"}
+		while not self.state.sent:
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.module.endCall()
+		# The first command is due to return while the keys of the second are held.
+		self.state.keysDown.add(_VK_MENU)
+		for _step in range(10):
+			function, args = self.state.calls.pop(0)
+			function(*args)
+		self.assertIs(self.state.foreground, window)
+		self.state.keysDown.clear()
+		row["decline"].atspiStates |= {"focused"}
+		self.runCalls()
+		self.assertEqual(self.state.sent, ["space", "space"])
+		self.assertEqual([id(target) for target in windows], [id(window), id(self.main.window)])
+		self.assertEqual(self.messages, ["Decline"])
+		self.assertFalse(self.module.silencesFocus(self.main.message))
+
+	def _xServer(self, windows, active):
+		"""Stand for an X server with windows given as their class and title by number."""
+		sent = []
+
+		class Window:
+			def __init__(self, number):
+				self.id = number
+
+			def get_wm_class(self):
+				return windows[self.id][0]
+
+			def get_full_property(self, name, kind):
+				values = {
+					"_NET_ACTIVE_WINDOW": [active],
+					"_NET_CLIENT_LIST": list(windows),
+					"_NET_WM_NAME": windows[self.id][1].encode() if self.id in windows else b"",
+				}
+				return types.SimpleNamespace(value=values[name])
+
+			def send_event(self, request, event_mask):
+				sent.append(request["window"].id)
+
+		connection = types.SimpleNamespace(
+			screen=lambda: types.SimpleNamespace(root=Window(0)),
+			intern_atom=lambda name: name,
+			create_resource_object=lambda kind, number: Window(number),
+			flush=lambda: None,
+			close=lambda: None,
+		)
+		event = types.ModuleType("Xlib.protocol.event")
+		event.ClientMessage = lambda **fields: fields
+		protocol = types.ModuleType("Xlib.protocol")
+		protocol.event = event
+		xlib = types.ModuleType("Xlib")
+		xlib.X = types.SimpleNamespace(CurrentTime=0, SubstructureRedirectMask=1, SubstructureNotifyMask=2)
+		xlib.Xatom = types.SimpleNamespace(WINDOW=33)
+		xlib.display = types.SimpleNamespace(Display=lambda: connection)
+		xlib.protocol = protocol
+		for name, stub in (("Xlib", xlib), ("Xlib.protocol", protocol), ("Xlib.protocol.event", event)):
+			previous = sys.modules.get(name)
+			sys.modules[name] = stub
+			if previous is None:
+				self.addCleanup(sys.modules.pop, name, None)
+			else:
+				self.addCleanup(sys.modules.__setitem__, name, previous)
+		return sent
+
+	def test_brings_only_a_window_that_cannot_be_mistaken_to_the_front(self):
+		activate = self.module._press.__globals__["_activateWindow"]
+		call = _Node("frame", "Alice")
+		telegram, other = ("telegram", "Telegram"), ("editor", "Editor")
+		windows = {1: (telegram, "Alice"), 2: (other, "Alice"), 3: (telegram, "Alice")}
+		sent = self._xServer(windows, active=1)
+		self.assertTrue(activate(call))
+		self.assertEqual(sent, [3])
+		# A chat with the same person in a window of its own.
+		windows[4] = (telegram, "Alice")
+		self.assertFalse(activate(call))
+		self.assertEqual(sent, [3])
 
 	def test_stays_where_the_user_went_during_a_call_command(self):
 		window, row = self._callWindow()

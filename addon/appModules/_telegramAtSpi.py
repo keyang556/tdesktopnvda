@@ -32,6 +32,8 @@ _MAX_PARENT_STEPS = 16
 _PRESS_POLL_MS = 20
 # Two seconds, as the keys of the command itself have to be released first.
 _PRESS_POLLS = 100
+# The time Telegram gets to take a key before the focus may move on.
+_KEY_MS = 200
 _MODIFIER_KEYS = (
 	winUser.VK_SHIFT,
 	winUser.VK_CONTROL,
@@ -46,13 +48,13 @@ _ROW_TOLERANCE = 4
 
 # A window is in front within some milliseconds, unless the window manager refuses.
 _WINDOW_POLLS = 50
-# The time Telegram gets to take a key before another window is brought to the front.
-_KEY_MS = 200
 
 # The button being pressed. Telegram has to focus it, which is not to be announced.
 _pressedButton: Any | None = None
-# Whether the button is in another window, which is only in front to press it.
-_isVisitingWindow = False
+# Stands for the last command that presses a button. A newer one takes over from it.
+_lastPress: object | None = None
+# The window to go back to, while another one is only in front to press a button of its own.
+_returnWindow: Any | None = None
 
 
 def _atspiRole(obj: Any) -> str:
@@ -207,7 +209,7 @@ def _isInForegroundWindow(element: Any) -> bool:
 
 def _pressTakesFocus(obj: Any) -> bool:
 	"""Return whether obj has the focus only for a command to press it."""
-	return _isVisitingWindow or _sameUIAElement(obj, _pressedButton)
+	return _returnWindow is not None or _sameUIAElement(obj, _pressedButton)
 
 
 def _windowOf(element: Any) -> Any | None:
@@ -242,23 +244,26 @@ def _activateWindow(window: Any) -> bool:
 			"window", read(root, "_NET_ACTIVE_WINDOW", Xatom.WINDOW)[0]
 		)
 		application = active.get_wm_class()
-		for windowId in read(root, "_NET_CLIENT_LIST", Xatom.WINDOW):
-			candidate = connection.create_resource_object("window", windowId)
-			# The window of a call can have the same title as the main window, but only one is in front.
-			if (
-				candidate.id != active.id
-				and application
-				and candidate.get_wm_class() == application
-				and read(candidate, "_NET_WM_NAME", connection.intern_atom("UTF8_STRING"))
-				== title.encode("utf-8")
-			):
-				# 2 stands for a request of the user's own, such as a task bar's.
-				request = event.ClientMessage(
-					window=candidate, client_type=activate, data=(32, [2, X.CurrentTime, 0, 0, 0])
-				)
-				root.send_event(request, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
-				connection.flush()
-				return True
+		candidates = [
+			candidate
+			for windowId in read(root, "_NET_CLIENT_LIST", Xatom.WINDOW)
+			if windowId != active.id
+			and application
+			and (candidate := connection.create_resource_object("window", windowId)).get_wm_class()
+			== application
+			and read(candidate, "_NET_WM_NAME", connection.intern_atom("UTF8_STRING"))
+			== title.encode("utf-8")
+		]
+		# A call has the name of the other person as its title, and so has a chat
+		# with them in a window of its own. Neither is taken for the other.
+		if len(candidates) == 1:
+			# 2 stands for a request of the user's own, such as a task bar's.
+			request = event.ClientMessage(
+				window=candidates[0], client_type=activate, data=(32, [2, X.CurrentTime, 0, 0, 0])
+			)
+			root.send_event(request, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+			connection.flush()
+			return True
 	except Exception:
 		log.debugWarning("Telegram window could not be brought to the front", exc_info=True)
 	finally:
@@ -274,10 +279,14 @@ def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False
 	button has the focus, as it would go to another control, nor while a key of
 	the command is still held, as Alt+Space opens the window's menu.
 
+	The key and a move of the focus reach Telegram in different ways, so done is
+	called some time after the key. It is not called once a newer command presses
+	a button, which reports the result instead.
+
 	A window that is not in front is brought there first. With comeBack, the one
 	that was in front returns afterwards, and none of this is announced.
 	"""
-	global _isVisitingWindow, _pressedButton
+	global _lastPress, _pressedButton, _returnWindow
 	if _atspiRole(element) == "menu item":
 		try:
 			element.doAction(0)
@@ -294,48 +303,48 @@ def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False
 	if previous is not None and not _activateWindow(_windowOf(element)):
 		done(False)
 		return
+	# A command given while an earlier one has the window in front returns for both.
+	home = (previous or _returnWindow) if comeBack else None
 	_pressedButton = element
-	_isVisitingWindow = previous is not None and comeBack
+	_returnWindow = home
+	_lastPress = press = object()
 
 	def finish(succeeded: bool) -> None:
-		if previous is not None and comeBack and _isInForegroundWindow(element):
-			core.callLater(_KEY_MS, returnToPrevious, succeeded)
-		else:
-			end(succeeded)
-
-	def returnToPrevious(succeeded: bool) -> None:
+		if _lastPress is not press:
+			return
 		# The user, or the end of the call, can have changed the window by now.
-		if _isInForegroundWindow(element) and _activateWindow(previous):
-			awaitPrevious(succeeded, _WINDOW_POLLS)
+		if home is not None and _isInForegroundWindow(element) and _activateWindow(home):
+			awaitHome(succeeded, _WINDOW_POLLS)
 		else:
 			end(succeeded)
 
-	def awaitPrevious(succeeded: bool, remaining: int) -> None:
+	def awaitHome(succeeded: bool, remaining: int) -> None:
+		if _lastPress is not press:
+			return
 		if remaining > 1 and _isInForegroundWindow(element):
-			core.callLater(_PRESS_POLL_MS, awaitPrevious, succeeded, remaining - 1)
+			core.callLater(_PRESS_POLL_MS, awaitHome, succeeded, remaining - 1)
 		else:
 			end(succeeded)
 
 	def end(succeeded: bool) -> None:
 		# NVDA can get the focus event of the button after the key is sent.
 		core.callLater(_PRESS_POLL_MS * 5, release)
-		if _isVisitingWindow:
+		if home is not None:
 			# A window that comes to the front silences speech.
 			core.callLater(_PRESS_POLL_MS * 5, done, succeeded)
 		else:
 			done(succeeded)
 
 	def release() -> None:
-		global _isVisitingWindow, _pressedButton
-		if _pressedButton is element:
+		global _pressedButton, _returnWindow
+		if _lastPress is press:
 			_pressedButton = None
-			_isVisitingWindow = False
+			_returnWindow = None
 
 	def poll(remaining: int, windowPolls: int) -> None:
-		if _pressedButton is not element:
-			# Another command has pressed something else since.
-			done(False)
-		elif not _isInForegroundWindow(element):
+		if _lastPress is not press:
+			return
+		if not _isInForegroundWindow(element):
 			if windowPolls > 1 and api.getForegroundObject() == previous:
 				core.callLater(_PRESS_POLL_MS, poll, remaining, windowPolls - 1)
 			else:
@@ -344,7 +353,7 @@ def _press(element: Any, done: Callable[[bool], None], *, comeBack: bool = False
 			winUser.getKeyState(key) & 0x8000 for key in _MODIFIER_KEYS
 		):
 			KeyboardInputGesture.fromName("space").send()
-			finish(True)
+			core.callLater(_KEY_MS, finish, True)
 		elif remaining > 1:
 			# Once its window is in front, the user leaving it ends this.
 			core.callLater(_PRESS_POLL_MS, poll, remaining - 1, 0)
@@ -374,6 +383,10 @@ def _findChatFolders() -> Any | None:
 	return next((obj for obj in _walk(api.getForegroundObject()) if _isFolderList(obj)), None)
 
 
+def _isSelected(message: Any) -> bool:
+	return "selected" in _atspiStates(message)
+
+
 def _selectedChild(element: Any) -> Any | None:
 	if _isFolderList(element):
 		# The list passes the focus on to the selected folder itself.
@@ -381,18 +394,14 @@ def _selectedChild(element: Any) -> Any | None:
 	return next((child for child in _children(element) if "selected" in _atspiStates(child)), None)
 
 
-def _messageCount(messageList: Any) -> int:
+def _lastMessages(messageList: Any, limit: int) -> tuple[tuple[Any, str], ...]:
 	if not _isShowing(messageList):
 		# Telegram has opened another chat, with a list of its own.
 		raise LookupError("The message list is gone")
-	return messageList.childCount
-
-
-def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
 	count = messageList.childCount
 	rows = (messageList.getChild(index) for index in range(max(0, count - limit), count))
 	# The mark above the unread messages is a row too.
-	return tuple(row for row in rows if _atspiRole(row) == "list item")
+	return tuple((row, _currentName(row)) for row in rows if _atspiRole(row) == "list item")
 
 
 def _messageObject(row: Any) -> Any:
