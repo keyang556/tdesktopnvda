@@ -379,6 +379,23 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self.state.pointer, (5, 5))
 		self.assertFalse(self.module.silencesFocus(_Node("menu item", "Reply")))
 
+	def test_opens_the_file_where_it_was_confirmed_when_the_pointer_moves(self):
+		self._fileMessage("Save As...", "Show in Folder")
+		click = self.state.click
+
+		def moved(button):
+			click(button)
+			if button == "right":
+				# The user moves the pointer while the menu is being checked.
+				self.state.pointer = (9, 9)
+
+		self.state.click = moved
+		self.module.openMessageFile()
+		self.runCalls()
+		self.assertEqual([click for click in self.clicks if click[0] == "left"], [("left", True)])
+		self.assertEqual(self.messages, ["Opening or downloading"])
+		self.assertEqual(self.state.pointer, (5, 5))
+
 	def test_does_not_cancel_a_download(self):
 		self._fileMessage("Cancel Download")
 		self.module.openMessageFile()

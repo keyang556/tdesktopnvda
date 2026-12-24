@@ -1943,7 +1943,9 @@ def _filePoints(message: Any) -> tuple[tuple[int, int], ...]:
 	return tuple((x, y) for y in rows for x in columns)
 
 
-def _withMessageFile(action: Callable[[frozenset[str], Callable[[], None]], None]) -> None:
+def _withMessageFile(
+	action: Callable[[frozenset[str], tuple[int, int], Callable[[], None]], None],
+) -> None:
 	"""Open Telegram's menu for the file of the focused message, and call action.
 
 	Telegram has no key and no accessible action for a file, a photo or a video,
@@ -2002,6 +2004,8 @@ def _withMessageFile(action: Callable[[frozenset[str], Callable[[], None]], None
 
 	def click(index: int) -> None:
 		if isCurrent():
+			# The pointer may have moved since move() put it here.
+			winUser.setCursorPos(*points[index])
 			mouseHandler.doSecondaryClick()
 			core.callLater(_MENU_POLL_MS, poll, index, _FILE_MENU_POLLS)
 
@@ -2012,7 +2016,7 @@ def _withMessageFile(action: Callable[[frozenset[str], Callable[[], None]], None
 		if items:
 			commands = frozenset(_normalizedCommand(_currentName(item)) for item in items)
 			if commands & _FILE_COMMANDS:
-				action(commands, finish)
+				action(commands, points[index], finish)
 			else:
 				_closeMenu(processID, lambda: move(index + 1))
 		elif remaining > 1:
@@ -2046,9 +2050,11 @@ def openMessageFile() -> bool:
 		return False
 	processID: int = cast(Any, _focusObject()).processID
 
-	def act(commands: frozenset[str], finish: Callable[[], None]) -> None:
+	def act(commands: frozenset[str], point: tuple[int, int], finish: Callable[[], None]) -> None:
 		def click() -> None:
 			if _foregroundProcessID() == processID and not _openMenuItems(processID):
+				# Click the point the menu confirmed, wherever the pointer is now.
+				winUser.setCursorPos(*point)
 				mouseHandler.doPrimaryClick()
 				# Translators: Reported when the file of a Telegram message is opened, or its download starts.
 				ui.message(_("Opening or downloading"))
@@ -2072,7 +2078,7 @@ def showMessageFileMenu() -> bool:
 	if not isOnMessage():
 		return False
 
-	def act(_commands: frozenset[str], finish: Callable[[], None]) -> None:
+	def act(_commands: frozenset[str], _point: tuple[int, int], finish: Callable[[], None]) -> None:
 		global _menuCommand
 		# The menu stays open, so its focus is announced after all.
 		_menuCommand = None
