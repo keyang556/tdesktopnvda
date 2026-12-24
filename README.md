@@ -66,6 +66,7 @@ On Linux with Linda, the commands are the same, with these differences:
 
 * The call commands work only while the call's own window is in front. From another Telegram window, Linda asks you to switch to the call window first.
 * Telegram's buttons cannot be pressed from another program there, so the add-on focuses the button and presses `Space` as soon as you release the shortcut. This applies to `Alt+M`, `Alt+S`, `Alt+E` and the call commands.
+* `Space` on a file only shows it in its folder, and does not download it. `Ctrl+S` does.
 * `NVDA+Alt+V` shows no version of Telegram for most Linux packages, as their program files do not carry one.
 
 The settings for how messages, replies and chats are read need Telegram Desktop 7.5.4 or later. On Linux, the ones for the sender, "Seen" and replies, and `Left Arrow` on a reply, also work with earlier versions. There a reply of several lines is still read as Telegram reads it, and `Left Arrow` reads only the first line of its original message.
