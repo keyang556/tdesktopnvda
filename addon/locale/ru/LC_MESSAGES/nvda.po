@@ -224,3 +224,22 @@ msgstr "отключён"
 
 msgid "unknown"
 msgstr "не удалось определить"
+
+msgid "Save the files or photos in the current message"
+msgstr "Сохранить файлы или фото из текущего сообщения"
+
+msgid "Download the file in the current message, or show it in its folder"
+msgstr "Загрузить файл из текущего сообщения или показать его в папке"
+
+msgid "Still downloading"
+msgstr "Ещё загружается"
+
+#. Translators: Reported on Linux when Telegram does not offer to show a file in its folder.
+msgid "Telegram cannot show this file. Press Control+S to download it"
+msgstr "Telegram не может показать этот файл. Нажмите Control+S, чтобы скачать его"
+
+msgid "Downloading"
+msgstr "Загрузка"
+
+msgid "Unable to save the file in this message"
+msgstr "Не удалось сохранить файл из этого сообщения"

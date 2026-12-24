@@ -224,3 +224,22 @@ msgstr "已停用"
 
 msgid "unknown"
 msgstr "無法判斷"
+
+msgid "Save the files or photos in the current message"
+msgstr "儲存目前訊息中的檔案或照片"
+
+msgid "Download the file in the current message, or show it in its folder"
+msgstr "下載目前訊息中的檔案，或在資料夾中顯示"
+
+msgid "Still downloading"
+msgstr "仍在下載"
+
+#. Translators: Reported on Linux when Telegram does not offer to show a file in its folder.
+msgid "Telegram cannot show this file. Press Control+S to download it"
+msgstr "Telegram 無法顯示此檔案，請按 Control+S 下載"
+
+msgid "Downloading"
+msgstr "下載中"
+
+msgid "Unable to save the file in this message"
+msgstr "無法儲存這則訊息中的檔案"

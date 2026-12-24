@@ -43,6 +43,8 @@ _TELEGRAM_APP_NAME = "telegram"
 _TELEGRAM_PRODUCT_NAME = "telegram desktop"
 _TELEGRAM_EXECUTABLE_NAME = "telegram.exe"
 _UNIGRAM_IDENTIFIER = "unigram"
+# Linux distributions name the executable one of these.
+_TELEGRAM_LINUX_NAMES = ("telegram", "telegram-desktop")
 
 _codeAddon: addonHandler.Addon = addonHandler.getCodeAddon()
 
@@ -82,7 +84,8 @@ def _isTelegramObject(obj: object) -> bool:
 	except Exception:
 		return False
 
-	if _normalizedAppModuleAttribute(appModule, "appName") != _TELEGRAM_APP_NAME:
+	appName = _normalizedAppModuleAttribute(appModule, "appName")
+	if appName not in _TELEGRAM_LINUX_NAMES:
 		return False
 
 	productName = _normalizedAppModuleAttribute(appModule, "productName")
@@ -90,7 +93,15 @@ def _isTelegramObject(obj: object) -> bool:
 	if _UNIGRAM_IDENTIFIER in productName or _UNIGRAM_IDENTIFIER in appPath:
 		return False
 
-	return productName == _TELEGRAM_PRODUCT_NAME and ntpath.basename(appPath) == _TELEGRAM_EXECUTABLE_NAME
+	if appPath.startswith("/"):
+		# A Linux program has no product information; its name was checked above.
+		return True
+
+	return (
+		appName == _TELEGRAM_APP_NAME
+		and productName == _TELEGRAM_PRODUCT_NAME
+		and ntpath.basename(appPath) == _TELEGRAM_EXECUTABLE_NAME
+	)
 
 
 def _foregroundObject() -> object | None:
@@ -218,6 +229,10 @@ class TelegramSettingsPanel(SettingsPanel):
 		)
 		# Translators: A setting to say in the chat list that a chat is muted.
 		self._addCheckBox(helper, module.SAY_MUTED_CHATS, _("Announce muted chats in the chat list"))
+		# Translators: A setting to read each message that arrives in the open chat, wherever the focus is in Telegram.
+		self._addCheckBox(
+			helper, module.READ_NEW_MESSAGES, _("Read new messages in the open chat as they arrive")
+		)
 		self._addCheckBox(
 			helper,
 			module.OMIT_LIST_NAMES,
@@ -262,8 +277,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def __init__(self) -> None:
 		super().__init__()
 		NVDASettingsDialog.categoryClasses.append(TelegramSettingsPanel)
+		_telegramModule.watchMessages(_telegramIsInForeground)
 
 	def terminate(self) -> None:
+		_telegramModule.stopWatchingMessages()
 		try:
 			NVDASettingsDialog.categoryClasses.remove(TelegramSettingsPanel)
 		except ValueError:
@@ -285,9 +302,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if (
 			script in (self.script_reportReplyQuote, self.script_replyToMessage)
 			and not _telegramModule.isOnMessage()
-		) or (script == self.script_editMessage and not _telegramModule.canEditMessage()):
-			# These keys move the caret, press a control or delete elsewhere, where
-			# NVDA has to report what they did, so they are only claimed on a message.
+		) or (
+			(script == self.script_editMessage and not _telegramModule.canEditMessage())
+			or (script == self.script_saveMessageFile and not _telegramModule.canSaveMessageFile())
+			or (script == self.script_showMessageFile and not _telegramModule.canShowMessageFile())
+		):
+			# These keys type, move the caret, press a control, delete or do something of
+			# Telegram's own elsewhere, so they are only claimed on a message they act on.
 			return None
 		return script
 
@@ -472,6 +493,24 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	)
 	def script_replyToMessage(self, gesture: "inputCore.InputGesture") -> None:
 		if not _telegramIsInForeground() or not _telegramModule.replyToMessage():
+			_runNVDACommandInstead(self, gesture)
+
+	@script(
+		# Translators: The description of a command to save what is in the focused Telegram message.
+		description=_("Save the files or photos in the current message"),
+		gesture="kb:control+s",
+	)
+	def script_saveMessageFile(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.saveMessageFile():
+			_runNVDACommandInstead(self, gesture)
+
+	@script(
+		# Translators: The description of a command for the file of the focused Telegram message.
+		description=_("Download the file in the current message, or show it in its folder"),
+		gesture="kb:space",
+	)
+	def script_showMessageFile(self, gesture: "inputCore.InputGesture") -> None:
+		if not _telegramIsInForeground() or not _telegramModule.showMessageFile():
 			_runNVDACommandInstead(self, gesture)
 
 	@script(

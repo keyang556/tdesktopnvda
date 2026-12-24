@@ -28,6 +28,7 @@ _SETTINGS = {
 	"CHAT_TYPE_NOT_SAID": "none",
 	"SAY_MUTED_CHATS": "sayMutedChats",
 	"OMIT_LIST_NAMES": "omitListNames",
+	"READ_NEW_MESSAGES": "readNewMessages",
 }
 # The commands that act anywhere in Telegram, with their default gestures.
 _PLAIN_COMMANDS = {
@@ -43,6 +44,7 @@ _CHECK_BOX_SETTINGS = (
 	"textBeforeMedia",
 	"omitChatStatus",
 	"sayMutedChats",
+	"readNewMessages",
 	"omitListNames",
 )
 
@@ -164,6 +166,9 @@ def _loadGlobalPluginModule():
 	for name in _PLAIN_COMMANDS:
 		setattr(telegramModule, name, lambda name=name: telegramModule.calls.append(name))
 	telegramModule.showVersions = lambda name, version: telegramModule.calls.append((name, version))
+	telegramModule.watching = None
+	telegramModule.watchMessages = lambda isInForeground: setattr(telegramModule, "watching", isInForeground)
+	telegramModule.stopWatchingMessages = lambda: setattr(telegramModule, "watching", None)
 	telegramModule.silenced = False
 	telegramModule.silencesFocus = lambda obj, entered=False: telegramModule.silenced
 	telegramModule.listNameOmitted = False
@@ -172,6 +177,9 @@ def _loadGlobalPluginModule():
 	telegramModule.canEditMessage = lambda: telegramModule.replyQuoteApplies and telegramModule.editApplies
 	telegramModule.replyToMessage = lambda: telegramModule.replyQuoteApplies
 	telegramModule.editMessage = lambda: telegramModule.canEditMessage()
+	for name in ("SaveMessageFile", "ShowMessageFile"):
+		setattr(telegramModule, f"can{name}", lambda: telegramModule.replyQuoteApplies)
+		setattr(telegramModule, name[0].lower() + name[1:], lambda: telegramModule.replyQuoteApplies)
 	# Whether focus is on a message, so Left Arrow, Enter and Backspace are the add-on's.
 	telegramModule.replyQuoteApplies = True
 	telegramModule.isOnMessage = lambda: telegramModule.replyQuoteApplies
@@ -292,6 +300,18 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 			["kb:alt+a"],
 		)
 		self.assertEqual(self.module.GlobalPlugin.script_toggleCallCamera.gestures, ["kb:alt+v"])
+
+	def test_recognises_telegram_on_linux(self):
+		for appName, appPath, expected in (
+			("telegram", "/usr/bin/Telegram", True),
+			("telegram-desktop", "/usr/bin/telegram-desktop", True),
+			("firefox", "/usr/bin/firefox", False),
+			("telegram-desktop", r"C:\Other\telegram-desktop.exe", False),
+			("telegram", "", False),
+		):
+			with self.subTest(appName=appName, appPath=appPath):
+				obj = _FakeObject(appName, appName, appPath)
+				self.assertIs(self.module._isTelegramObject(obj), expected)
 
 	def test_every_default_gesture_is_used_once(self):
 		gestures = [
@@ -440,6 +460,13 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		plugin.terminate()
 		self.assertNotIn(self.module.TelegramSettingsPanel, categories)
 
+	def test_new_messages_are_watched_while_the_plugin_runs(self):
+		telegram = self.module._telegramModule
+		plugin = self.module.GlobalPlugin()
+		self.assertIs(telegram.watching, self.module._telegramIsInForeground)
+		plugin.terminate()
+		self.assertIsNone(telegram.watching)
+
 	def _fillSettings(self):
 		section = self.module._testConfig.conf["telegramDesktop"]
 		section.update(replyReading="unigram", senderNames="all", chatTypePosition="beforeName")
@@ -511,12 +538,14 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		plugin.script_showVersions(outside)
 		self.assertEqual((calls, outside.sent), ([], 1))
 
-	def test_enter_and_backspace_are_claimed_only_on_a_message(self):
+	def test_the_keys_for_a_message_are_claimed_only_on_one(self):
 		plugin = self.module.GlobalPlugin()
 		module = self.module._testTelegramModule
 		for command, key in (
 			(plugin.script_replyToMessage, "kb:enter"),
 			(plugin.script_editMessage, "kb:backspace"),
+			(plugin.script_saveMessageFile, "kb:control+s"),
+			(plugin.script_showMessageFile, "kb:space"),
 		):
 			with self.subTest(key=key):
 				self.assertEqual(command.gestures, [key])
