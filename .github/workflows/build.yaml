@@ -64,4 +64,4 @@ jobs:
             *.nvda-addon
             *.pot
           fail_on_unmatched_files: false
-          prerelease: false
+          prerelease: ${{ github.event.release.prerelease }}
