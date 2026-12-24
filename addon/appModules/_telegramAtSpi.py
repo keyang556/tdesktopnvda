@@ -431,8 +431,19 @@ def _findTelegramMainMenuButton(root: Any) -> Any | None:
 
 
 def _telegramMainWindow() -> Any | None:
-	# Only the window in front takes the key that presses its button.
-	return api.getForegroundObject()
+	"""Return the window with the main menu, even when another one of Telegram's is in front."""
+	foreground = api.getForegroundObject()
+	if _findTelegramMainMenuButton(foreground) is not None:
+		return foreground
+	processID = _foregroundProcessID()
+	return next(
+		(
+			window
+			for window in api.getDesktopObject().children
+			if window.processID == processID and _findTelegramMainMenuButton(window) is not None
+		),
+		foreground,
+	)
 
 
 def _playerSpeedButton() -> Any | None:
@@ -533,5 +544,5 @@ def screenReaderModeActive() -> bool | None:
 
 	Telegram makes its buttons focusable for exactly as long as the mode is active.
 	"""
-	button = _findTelegramMainMenuButton(api.getForegroundObject())
+	button = _findTelegramMainMenuButton(_telegramMainWindow())
 	return "focusable" in _atspiStates(button) if button is not None else None
