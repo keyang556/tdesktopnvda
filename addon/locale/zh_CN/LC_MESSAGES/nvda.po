@@ -224,3 +224,18 @@ msgstr "已禁用"
 
 msgid "unknown"
 msgstr "无法判断"
+
+msgid "Save the files or photos in the current message"
+msgstr "保存当前消息中的文件或照片"
+
+msgid "Download the file in the current message, or show it in its folder"
+msgstr "下载当前消息中的文件，或在文件夹中显示"
+
+msgid "Still downloading"
+msgstr "仍在下载"
+
+msgid "Downloading"
+msgstr "正在下载"
+
+msgid "Unable to save the file in this message"
+msgstr "无法保存此消息中的文件"

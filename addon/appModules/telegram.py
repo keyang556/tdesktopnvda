@@ -11,6 +11,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator
+from difflib import SequenceMatcher
 from typing import Any, NamedTuple, cast
 
 import addonHandler
@@ -19,10 +20,8 @@ import appModuleHandler
 import config
 import controlTypes
 import core
-import eventHandler
 from keyboardHandler import KeyboardInputGesture
 from logHandler import log
-import mouseHandler
 import ui
 import winUser
 
@@ -91,7 +90,8 @@ _MAX_SUGGESTION_TEXT_DEPTH = 4
 # (and in its replies, scheduled and pinned sections). NVDA gives a UIA object
 # its AutomationId but no class name, so the list is recognised by its class in
 # Telegram's RTTI-based AutomationId chain, which no display language changes.
-_MESSAGE_LIST_CLASS_NAMES = ("HistoryView::ListWidget", "HistoryInner")
+_CLASSIC_MESSAGE_LIST_CLASS_NAME = "HistoryInner"
+_MESSAGE_LIST_CLASS_NAMES = ("HistoryView::ListWidget", _CLASSIC_MESSAGE_LIST_CLASS_NAME)
 # One pass over the message text, so a span can only ever be one kind of link.
 # Only web, mail and Telegram links are recognised: a message is written by
 # someone else, so a file path or other scheme in it is never opened.
@@ -178,6 +178,8 @@ _SETTING_DEFAULTS: dict[str, Any] = {
 # cell carries a fixed, untranslated AutomationId naming the part it holds.
 _REPLY_CELL_AUTOMATION_ID = "reply"
 _DELIVERY_CELL_AUTOMATION_ID = "delivery"
+_EDITED_CELL_AUTOMATION_ID = "edited"
+_TIME_CELL_AUTOMATION_ID = "time"
 _SEEN_CELL_AUTOMATION_ID = "seen"
 _SENDER_CELL_AUTOMATION_ID = "sender"
 _TEXT_CELL_AUTOMATION_ID = "message"
@@ -198,6 +200,29 @@ _MEDIA_CELL_AUTOMATION_IDS = (
 	"duration",
 	"dimensions",
 	"file_size",
+)
+# Only a document has the first of these cells: a file, a video, music, a recording
+# and so on. Of the rest, only a photo has the second one.
+_DOWNLOAD_CELL_AUTOMATION_ID = "download"
+_DIMENSIONS_CELL_AUTOMATION_ID = "dimensions"
+_FILE_NAME_CELL_AUTOMATION_ID = "filename"
+# The names for which Telegram can take a file for audio, which Space plays: those of
+# NameType::Audio and NameType::Video in core/mime_type.cpp.
+_AUDIO_FILE_EXTENSIONS = frozenset(
+	"aac ac3 aif amr caf cda cue flac m4a m4b mid midi mp3 ogg opus wav wma".split(),
+)
+_VIDEO_FILE_EXTENSIONS = frozenset(
+	"3g2 3gp 3gpp aep avi flv h264 m4s m4v mkv mov mp4 mpeg mpg ogv srt tgs tgv vob webm wmv".split(),
+)
+# The cells of a message, besides its text, that stay the same while it is downloaded,
+# played, read, or gets reactions and views.
+_LASTING_CELL_AUTOMATION_IDS = (
+	_SENDER_CELL_AUTOMATION_ID,
+	_TIME_CELL_AUTOMATION_ID,
+	"title",
+	_FILE_NAME_CELL_AUTOMATION_ID,
+	"duration",
+	"poll_question",
 )
 # The cells of a chat that come before its last message, in the order in which
 # Telegram joins them with commas into the name of the chat's row.
@@ -417,76 +442,8 @@ _EDIT_COMMANDS = frozenset(
 		"수정",
 	),
 )
-# The commands that Telegram adds to the menu of a message only over its file, photo
-# or recording: lng_context_save_file and its variants, lng_context_show_in_folder
-# and lng_context_cancel_download, from the same export.
-_SAVE_COMMANDS = frozenset(
-	(
-		"Anomena i desa...",
-		"Boshqa nomda saqlash...",
-		"Enregistrer l'audio",
-		"Enregistrer l'image",
-		"Enregistrer la vidéo",
-		"Enregistrer le vocal",
-		"Enregistrer sous...",
-		"Farklı Kaydet…",
-		"Fərqli yadda saxla…",
-		"Gardar como…",
-		"Gem som...",
-		"Gem som…",
-		"Guardar Arquivo Como...",
-		"Guardar Imagem Como...",
-		"Guardar Mensagem de Voz Como...",
-		"Guardar Vídeo Como...",
-		"Guardar como…",
-		"Guardar Áudio Como...",
-		"Lagre som…",
-		"Lưu thành…",
-		"Mentés másként...",
-		"Opslaan als...",
-		"Saglabāt kā…",
-		"Salva come...",
-		"Salvar Como...",
-		"Salvează ca...",
-		"Salvesta nimega…",
-		"Save As...",
-		"Sačuvaj kao…",
-		"Shrani kot …",
-		"Simpan Sebagai ...",
-		"Simpan Sebagai...",
-		"Spara som ...",
-		"Spara som..",
-		"Spara som...",
-		"Speichern unter...",
-		"Spremi kao...",
-		"Tallenna nimellä...",
-		"Uložit jako...",
-		"Uložiť ako...",
-		"Uložiť ako…",
-		"Zapisz jako…",
-		"Įrašyti kaip…",
-		"Αποθήκευση ως…",
-		"Запази като…",
-		"Захаваць як...",
-		"Зберегти як...",
-		"Сачувај као...",
-		"Сақтау",
-		"Сақтау...",
-		"Сохранить как...",
-		"Պահպանել որպես…",
-		"שמור בשם...",
-		"ذخیره به عنوان...",
-		"इस रूप में सहेजें…",
-		"यस रूपमा सेभ गर्नुहोस्…",
-		"บันทึกเป็น…",
-		"შენახვა როგორც…",
-		"保存为…",
-		"另存为……",
-		"另存為…",
-		"名前をつけて保存",
-		"다른 이름으로 저장...",
-	),
-)
+# The commands for the file of a message in its menu: lng_context_show_in_folder and
+# lng_context_cancel_download, from the same export.
 _SHOW_IN_FOLDER_COMMANDS = frozenset(
 	(
 		"Afficher le dossier",
@@ -590,6 +547,110 @@ _CANCEL_DOWNLOAD_COMMANDS = frozenset(
 		"다운로드 취소",
 	),
 )
+# The command that saves the selected messages, in Telegram's words for files
+# (lng_context_save_documents_selected) and for photos (lng_context_save_images_selected).
+_DOWNLOAD_SELECTED_COMMANDS = frozenset(
+	(
+		"Atsisiųsti pažymėtus",
+		"Auswahl herunterladen",
+		"Auswahl speichern",
+		"Baixa els seleccionats",
+		"Baixar Selecionado",
+		"Baixar Selecionados",
+		"Desa els seleccionats",
+		"Descarcă articolele selectate",
+		"Descargar lo seleccionado",
+		"Descargar o seleccionado",
+		"Download Selected",
+		"Download valgte",
+		"Enregistrer la sélection",
+		"Gardar o seleccionado",
+		"Gem valgte",
+		"Guardar Selecionado",
+		"Guardar lo seleccionado",
+		"Hämta valda",
+		"Kijelöltek letöltése",
+		"Kijelöltek mentése",
+		"Laadi valitud alla",
+		"Lagre valgte",
+		"Last ned valgte",
+		"Lataa valitut",
+		"Lejupielādēt atlasītos",
+		"Lưu đã chọn",
+		"Muat Turun Dipilih",
+		"Pobierz zaznaczone",
+		"Prenesi izbrano",
+		"Preuzmi odabrano",
+		"Preuzmi označeno",
+		"Saglabāt atlasītos",
+		"Salva la selezione",
+		"Salvar Selecionados",
+		"Salvează articolele selectate",
+		"Salvesta valitud",
+		"Save Selected",
+		"Sačuvaj odabrano",
+		"Scarica la selezione",
+		"Selectie downloaden",
+		"Selectie opslaan",
+		"Seçileni Kaydet",
+		"Seçileni İndir",
+		"Seçilənləri endir",
+		"Seçilənləri yadda saxla",
+		"Shrani izbrano",
+		"Simpan Dipilih",
+		"Simpan Terpilih",
+		"Spara valda",
+		"Spremi označeno",
+		"Stiahnuť vybrané",
+		"Stáhnout vybrané",
+		"Tallenna valitut",
+		"Tanlanganlarni saqlash",
+		"Tanlanganlarni yuklab olish",
+		"Télécharger la sélection",
+		"Tải về đã chọn",
+		"Uložit vybrané",
+		"Uložiť vybrané",
+		"Unduh Terpilih",
+		"Zapisz zaznaczone",
+		"Įrašyti pažymėtus",
+		"Αποθήκευση επιλεγμένων",
+		"Λήψη επιλεγμένων",
+		"Завантажити вибране",
+		"Запази избраните",
+		"Захаваць выбранае",
+		"Зберегти вибране",
+		"Изтегли избраните",
+		"Преузми изабрано",
+		"Сачувај изабрано",
+		"Скачать выбранные",
+		"Сохранить выбранные",
+		"Спампаваць выбранае",
+		"Таңдалғанды жүктеп алу",
+		"Таңдалғанды сақтау",
+		"Ներբեռնել ընտրվածները",
+		"Պահպանել ընտրվածները",
+		"הורד את הנבחרים",
+		"שמור את הנבחרים",
+		"دانلود موارد انتخاب شده",
+		"ذخیره موارد انتخاب شده",
+		"चयन गरिएका फाइल डाउनलोड गर्नुहोस्",
+		"चयन गरिएका फोटो सेभ गर्नुहोस्",
+		"चुनी गई इमेज सहेजें",
+		"चुनी गई फ़ाइलें डाउनलोड करें",
+		"ดาวน์โหลดรายการที่เลือก",
+		"บันทึกรายการที่เลือก",
+		"მონიშნულის შენახვა",
+		"მონიშნულის ჩამოტვირთვა",
+		"下載選取項目",
+		"下载选中的",
+		"保存选中的",
+		"儲存選取項目",
+		"選択したダウンロード",
+		"選択を保存しました",
+		"선택한 내역 다운로드",
+		"선택한 내역 저장",
+	),
+)
 # Telegram's own words for "Seen" and "Reply", as its messages showed them.
 _learnedSeenTexts: set[str] = set()
 _learnedReplyCommands: set[str] = set()
@@ -602,19 +663,20 @@ _DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2066\u2067\u2068\u2069\
 # How often, and how many times, to look for the context menu of a message.
 _MENU_POLL_MS = 50
 _MENU_POLLS = 30
+# How many times to look whether the focus is back on the message after a menu.
+_FOCUS_POLLS = 10
+# How long a command with a menu keeps its keys from Telegram, should it fail to end.
+_MENU_COMMAND_SECONDS = 10.0
+# Presses of a key that follow each other faster than this are one that is held.
+_KEY_REPEAT_SECONDS = 0.6
+# How many times in a row to look for a chat, or for messages in it, while Telegram
+# may still be loading them.
+_CHAT_SEARCHES = 3
 # How often to look for new messages, how many at the end of the chat to compare,
 # and how many can arrive between two looks. More are a part of the chat being loaded.
 _MESSAGE_WATCH_MS = 1000
 _WATCHED_MESSAGES = 16
 _MAX_NEW_MESSAGES = 8
-# Telegram opens the menu of a click at once, or not at all.
-_FILE_MENU_POLLS = 6
-# Where to look for the file of a message, in pixels: this far from either side of
-# its row, which is past the sender's photo, and at every step down it. A file is
-# 60 pixels high, and a sender's name, a quote and a forward mark can be above it.
-_FILE_INSET = 110
-_FILE_STEP = 30
-_FILE_ROWS = 8
 _MODIFIER_KEYS = (
 	winUser.VK_SHIFT,
 	winUser.VK_CONTROL,
@@ -1765,6 +1827,9 @@ class _QuietPress(NamedTuple):
 
 _quietPress: _QuietPress | None = None
 _menuCommand: object | None = None
+_menuCommandUntil = 0.0
+# The message on which a key for its file was last pressed, the command of the key, and when.
+_lastFileKey: tuple[Any, Any, float] = (None, None, 0.0)
 
 
 def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
@@ -1775,6 +1840,14 @@ def _pressKeepingFocus(button: Any, announcement: Callable[[], str]) -> None:
 	"""
 	global _quietPress
 	focus = _uiaElement(_focusObject())
+	last = _quietPress
+	if (
+		last is not None
+		and _sameUIAElement(focus, last.button)
+		and (time.monotonic() <= last.until or _pressTakesFocus(focus))
+	):
+		# The last command has not put the focus back yet, so this one has to.
+		focus = last.focus
 	_quietPress = _QuietPress(button, focus, time.monotonic() + _QUIET_PRESS_SECONDS)
 
 	def pressed(succeeded: bool) -> None:
@@ -1851,14 +1924,13 @@ def closePlayer() -> None:
 
 def _normalizedCommand(text: str) -> str:
 	"""Return a menu command without direction marks, shortcut and case."""
-	return text.translate(_DIRECTION_MARKS).partition("\t")[0].strip().casefold()
+	command = text.translate(_DIRECTION_MARKS).partition("\t")[0]
+	# Some translations have a no-break space.
+	return " ".join(command.split()).casefold()
 
 
 def _normalizedCommands(names: Iterable[str]) -> frozenset[str]:
 	return frozenset(map(_normalizedCommand, names))
-
-
-_FILE_COMMANDS = _normalizedCommands(_SAVE_COMMANDS | _SHOW_IN_FOLDER_COMMANDS | _CANCEL_DOWNLOAD_COMMANDS)
 
 
 def _foregroundProcessID() -> int:
@@ -1912,22 +1984,38 @@ def _openMenuItems(processID: int) -> tuple[Any, ...]:
 	return ()
 
 
-def _runMenuCommand(names: Iterable[str], failure: str) -> None:
-	"""Choose a command from the context menu of the focused message.
+def _startMenuCommand() -> object:
+	"""Make this the command that works with a menu, in place of an earlier one."""
+	global _menuCommand, _menuCommandUntil
+	_menuCommand = object()
+	_menuCommandUntil = time.monotonic() + _MENU_COMMAND_SECONDS
+	return _menuCommand
 
-	The menu opens a moment later. If the user has left Telegram by then, the
-	command is dropped, so that nothing is pressed in another application.
+
+def _isMenuCommandRunning() -> bool:
+	return _menuCommand is not None and time.monotonic() < _menuCommandUntil
+
+
+def _openMessageMenu(
+	processID: int,
+	choose: Callable[[dict[str, Any]], Any | None],
+	done: Callable[[bool], None],
+) -> None:
+	"""Open the context menu of the focused message and press the item that choose returns.
+
+	Choose gets the items by their normalized names. Done gets whether an item was
+	pressed; without one, the menu has been closed. The menu opens a moment later.
+	If the user has left Telegram by then, the command is dropped without a call to
+	done, so that nothing is pressed in another application.
 	"""
-	global _menuCommand
-	wanted = _normalizedCommands(names)
-	command = _menuCommand = object()
-	processID: int = cast(Any, _focusObject()).processID
+	command = _startMenuCommand()
 
 	def finish(succeeded: bool) -> None:
+		if _menuCommand is not command:
+			return
 		# The menu's last focus events can come after it closed.
 		core.callLater(_MENU_POLL_MS, release)
-		if not succeeded:
-			ui.message(failure)
+		done(succeeded)
 
 	def release() -> None:
 		global _menuCommand
@@ -1947,17 +2035,48 @@ def _runMenuCommand(names: Iterable[str], failure: str) -> None:
 			else:
 				finish(False)
 			return
+		commands: dict[str, Any] = {}
 		for item in items:
-			if _normalizedCommand(_currentName(item)) in wanted:
-				# A menu item is pressed at once on every platform.
-				_press(item, finish)
-				return
-		if _foregroundProcessID() == processID:
-			KeyboardInputGesture.fromName("escape").send()
-		finish(False)
+			commands.setdefault(_normalizedCommand(_currentName(item)), item)
+		chosen = choose(commands)
+		if chosen is not None:
+			# A menu item is pressed at once on every platform.
+			_press(chosen, finish)
+		else:
+			_closeMenu(processID, lambda: finish(False))
 
 	KeyboardInputGesture.fromName("applications").send()
 	core.callLater(_MENU_POLL_MS, poll, _MENU_POLLS)
+
+
+def _closeMenu(processID: int, done: Callable[[], None]) -> None:
+	"""Close the open context menu, and call done once it is gone."""
+
+	def poll(remaining: int) -> None:
+		if remaining and _openMenuItems(processID):
+			core.callLater(_MENU_POLL_MS, poll, remaining - 1)
+		else:
+			done()
+
+	if _foregroundProcessID() == processID:
+		KeyboardInputGesture.fromName("escape").send()
+	core.callLater(_MENU_POLL_MS, poll, _MENU_POLLS)
+
+
+def _menuChoice(names: Iterable[str]) -> Callable[[dict[str, Any]], Any | None]:
+	"""Return what chooses the item with one of these names from a menu."""
+	wanted = _normalizedCommands(names)
+	return lambda commands: next((item for name, item in commands.items() if name in wanted), None)
+
+
+def _runMenuCommand(names: Iterable[str], failure: str) -> None:
+	"""Choose a command from the context menu of the focused message."""
+
+	def done(succeeded: bool) -> None:
+		if not succeeded:
+			ui.message(failure)
+
+	_openMessageMenu(cast(Any, _focusObject()).processID, _menuChoice(names), done)
 
 
 def replyToMessage() -> bool:
@@ -1976,11 +2095,19 @@ def canEditMessage() -> bool:
 	"""
 	if not isOnMessage():
 		return False
-	focus = cast(Any, _focusObject())
-	if controlTypes.State.SELECTED in _safeStates(focus):
-		return False
-	messages = _messageListOf(focus)
-	return messages is None or _selectedChild(messages) is None
+	return not _hasSelection(_focusObject())
+
+
+def _isSelected(message: object) -> bool:
+	return controlTypes.State.SELECTED in _safeStates(message)
+
+
+def _hasSelection(message: object) -> bool:
+	"""Return whether this message or another one of its chat is selected."""
+	if _isSelected(message):
+		return True
+	messages = _messageListOf(message)
+	return messages is not None and _selectedChild(messages) is not None
 
 
 def editMessage() -> bool:
@@ -1992,176 +2119,238 @@ def editMessage() -> bool:
 	return True
 
 
-def _filePoints(message: Any) -> tuple[tuple[int, int], ...]:
-	"""Return where on the screen the file of a message can be, from the top down.
+def _keepsKeysFromMenu() -> bool:
+	"""Return whether a held key could reach the menu that a command opens, where Space presses an item."""
+	return _isMenuCommandRunning() and (
+		isOnMessage() or _safeRole(_focusObject()) in (controlTypes.Role.MENUITEM, controlTypes.Role.POPUPMENU)
+	)
 
-	A message has the bounds of its whole row, and nothing says where in it the
-	file is drawn. The bubble is at one side of the row, and the file in it comes
-	after the sender and the quoted message, but before the caption.
+
+def _runFileCommand(action: Callable[[Any], None]) -> None:
+	"""Start a command for the file of the focused message, but only once for a key that is held."""
+	global _lastFileKey
+	now = time.monotonic()
+	message, lastAction, pressed = _lastFileKey
+	focus = _uiaElement(_focusObject())
+	isRepeated = (
+		action is lastAction and now - pressed < _KEY_REPEAT_SECONDS and _sameUIAElement(focus, message)
+	)
+	if _isMenuCommandRunning():
+		# The focus can be in the menu now.
+		if action is lastAction:
+			_lastFileKey = (message, action, now)
+		return
+	_lastFileKey = (focus, action, now)
+	if not isRepeated:
+		_whenKeysAreReleased(action)
+
+
+def canSaveMessageFile() -> bool:
+	"""Return whether Ctrl+S saves what is in the focused message.
+
+	It does on a file, a video, a recording and a photo. Anywhere else, Telegram
+	stashes the draft with it. While messages are selected it saves all of them,
+	so then the focused one has to be among them.
 	"""
-	left, top, width, height = message.location
-	window = cast(Any, _foregroundObject()).location
-	bottom = min(top + height, window[1] + window[3])
-	top = max(top, window[1])
-	inset = min(_FILE_INSET, width // 2)
-	columns = (left + inset, left + width - inset)
-	rows = range(top + _FILE_STEP // 2, bottom, _FILE_STEP)[:_FILE_ROWS]
-	return tuple((x, y) for y in rows for x in columns)
+	if _keepsKeysFromMenu():
+		return True
+	if not isOnMessage():
+		return False
+	message = _focusObject()
+	cells = _rowCells(message)
+	return (_DOWNLOAD_CELL_AUTOMATION_ID in cells or _DIMENSIONS_CELL_AUTOMATION_ID in cells) and (
+		_isSelected(message) or not _hasSelection(message)
+	)
 
 
-def _withMessageFile(
-	action: Callable[[frozenset[str], tuple[int, int], Callable[[], None]], None],
-) -> None:
-	"""Open Telegram's menu for the file of the focused message, and call action.
+def saveMessageFile() -> bool:
+	"""Save the files or photos of the focused message. Returns False when Ctrl+S is not this add-on's."""
+	if not canSaveMessageFile():
+		return False
+	_runFileCommand(_saveMessage)
+	return True
 
-	Telegram has no key and no accessible action for a file, a photo or a video,
-	and its menu has the commands for them only when the file itself is clicked.
-	So the right mouse button is tried down the message until the menu has one of
-	those commands. Action gets the commands and a function to end with.
+
+def canShowMessageFile() -> bool:
+	"""Return whether Space downloads the file of the focused message or shows it in its folder.
+
+	Telegram plays recordings, music and other audio with Space, and selects with it
+	while messages are selected. On any other file it does nothing.
 	"""
-	global _menuCommand
+	if _keepsKeysFromMenu():
+		return True
+	if not isOnMessage():
+		return False
+	message = _focusObject()
+	if _automationIdContainsClass(message, _CLASSIC_MESSAGE_LIST_CLASS_NAME):
+		# The menu of the classic view does not tell whether a file has been downloaded.
+		return False
+	cells = _rowCells(message)
+	fileName = cells.get(_FILE_NAME_CELL_AUTOMATION_ID)
+	if not fileName or _DOWNLOAD_CELL_AUTOMATION_ID not in cells:
+		return False
+	extension = fileName.rpartition(".")[2].casefold()
+	# Only a video or a picture has dimensions.
+	mayBeAudio = extension in _AUDIO_FILE_EXTENSIONS or extension in _VIDEO_FILE_EXTENSIONS
+	if mayBeAudio and _DIMENSIONS_CELL_AUTOMATION_ID not in cells:
+		return False
+	return not _hasSelection(message)
+
+
+def showMessageFile() -> bool:
+	"""Show the file of the focused message in its folder, or download it first.
+
+	Returns False when Space is not this add-on's.
+	"""
+	if not canShowMessageFile():
+		return False
+	_runFileCommand(_showMessageFile)
+	return True
+
+
+def _showMessageFile(message: Any) -> None:
+	chooseShow = _menuChoice(_SHOW_IN_FOLDER_COMMANDS)
+	chooseCancel = _menuChoice(_CANCEL_DOWNLOAD_COMMANDS)
+	isDownloading = False
+
+	def choose(commands: dict[str, Any]) -> Any | None:
+		nonlocal isDownloading
+		isDownloading = chooseCancel(commands) is not None
+		return chooseShow(commands)
+
+	def done(succeeded: bool) -> None:
+		if succeeded:
+			return
+		if isDownloading:
+			# Translators: Reported when the file of a Telegram message is still being downloaded.
+			ui.message(_("Still downloading"))
+		else:
+			_saveMessage(message)
+
+	_openMessageMenu(message.processID, choose, done)
+
+
+def _whenKeysAreReleased(action: Callable[[Any], None]) -> None:
+	"""Call action with the focused message once no modifier key is held.
+
+	With one, the keys that the action sends would be other shortcuts.
+	"""
 	message = cast(Any, _focusObject())
+	command = _startMenuCommand()
+
+	def poll(remaining: int) -> None:
+		global _menuCommand
+		if _menuCommand is not command:
+			return
+		_menuCommand = None
+		if not _isFocused(message):
+			return
+		# Linda has only the latter.
+		getKeyState = getattr(winUser, "getAsyncKeyState", winUser.getKeyState)
+		if not any(getKeyState(key) & 0x8000 for key in _MODIFIER_KEYS):
+			action(message)
+		elif remaining > 1:
+			_menuCommand = command
+			core.callLater(_MENU_POLL_MS, poll, remaining - 1)
+
+	poll(_MENU_POLLS)
+
+
+def _isFocused(message: Any) -> bool:
+	"""Return whether keys go to this message, and not to an open menu, where Space would press an item."""
+	return (
+		_foregroundProcessID() == message.processID
+		and _sameUIAElement(_uiaElement(_focusObject()), _uiaElement(message))
+		and not _openMenuItems(message.processID)
+	)
+
+
+def _isLeftInClosedMenu(processID: int) -> bool:
+	"""Return whether NVDA has the focus in a menu that is gone, as no other control has taken it since."""
+	return (
+		_foregroundProcessID() == processID
+		and _safeRole(_focusObject()) in (controlTypes.Role.MENUITEM, controlTypes.Role.POPUPMENU)
+		and not _openMenuItems(processID)
+	)
+
+
+def _whenFocused(message: Any, action: Callable[[], None], failed: Callable[[], None]) -> None:
+	"""Call action once a menu that has closed has given the focus back to this message, or failed."""
+	command = _menuCommand
+
+	def poll(remaining: int) -> None:
+		if _menuCommand is not command:
+			return
+		if _isFocused(message):
+			action()
+		elif remaining > 1:
+			core.callLater(_MENU_POLL_MS, poll, remaining - 1)
+		elif _isLeftInClosedMenu(message.processID):
+			action()
+		else:
+			failed()
+
+	poll(_FOCUS_POLLS)
+
+
+def _saveMessage(message: Any) -> None:
+	"""Save everything in a message, by selecting it and choosing Telegram's command for that.
+
+	Telegram's menu for a message has no command for a photo, and only one for the
+	first of several files, unless the mouse is on them. The menu of the selection
+	has one for all of them, and Ctrl+Space selects all the files of a message.
+	Telegram ends the selection when it starts saving.
+	"""
 	processID: int = message.processID
-	command = _menuCommand = object()
-	pointer = winUser.getCursorPos()
-	try:
-		points = _filePoints(message)
-	except Exception:
-		log.debugWarning("Telegram message has no usable location", exc_info=True)
-		points = ()
+	wasSelected = _isSelected(message)
+	command = _startMenuCommand()
 
-	def finish() -> None:
-		winUser.setCursorPos(*pointer)
-		core.callLater(_MENU_POLL_MS, release)
-
-	def release() -> None:
+	def fail() -> None:
 		global _menuCommand
 		if _menuCommand is command:
 			_menuCommand = None
+		# Translators: Reported when the file or photo in the focused Telegram message cannot be saved.
+		ui.message(_("Unable to save the file in this message"))
 
-	def isCurrent() -> bool:
-		if _menuCommand is command and _foregroundProcessID() in (0, processID):
-			return True
-		if _menuCommand is command:
-			finish()
-		return False
-
-	def start(remaining: int) -> None:
-		# Alt and a click move the window on many Linux desktops.
-		if not isCurrent():
+	def openMenu(remaining: int) -> None:
+		if _menuCommand is not command:
 			return
-		if not any(winUser.getKeyState(key) & 0x8000 for key in _MODIFIER_KEYS):
-			move(0)
-		elif remaining > 1:
-			core.callLater(_MENU_POLL_MS, start, remaining - 1)
-		else:
-			finish()
-
-	def move(index: int) -> None:
-		if not isCurrent():
-			return
-		if index == len(points):
-			finish()
-			# Translators: Reported when the focused Telegram message has no file, photo, video or recording.
-			ui.message(_("No file found in this message"))
-			return
-		winUser.setCursorPos(*points[index])
-		core.callLater(_MENU_POLL_MS, click, index)
-
-	def click(index: int) -> None:
-		if isCurrent():
-			# The pointer may have moved since move() put it here.
-			winUser.setCursorPos(*points[index])
-			mouseHandler.doSecondaryClick()
-			core.callLater(_MENU_POLL_MS, poll, index, _FILE_MENU_POLLS)
-
-	def poll(index: int, remaining: int) -> None:
-		if not isCurrent():
-			return
-		items = _openMenuItems(processID)
-		if items:
-			commands = frozenset(_normalizedCommand(_currentName(item)) for item in items)
-			if commands & _FILE_COMMANDS:
-				action(commands, points[index], finish)
+		if _isSelected(message):
+			if _isFocused(message) or _isLeftInClosedMenu(processID):
+				_openMessageMenu(processID, _menuChoice(_DOWNLOAD_SELECTED_COMMANDS), done)
 			else:
-				_closeMenu(processID, lambda: move(index + 1))
+				fail()
 		elif remaining > 1:
-			core.callLater(_MENU_POLL_MS, poll, index, remaining - 1)
+			core.callLater(_MENU_POLL_MS, openMenu, remaining - 1)
+		elif _openMenuItems(processID):
+			# While Telegram highlights a message, Ctrl+Space opens the menu of that one.
+			_closeMenu(processID, fail)
 		else:
-			move(index + 1)
+			fail()
 
-	core.callLater(_MENU_POLL_MS, start, _MENU_POLLS)
-
-
-def _closeMenu(processID: int, done: Callable[[], None]) -> None:
-	"""Close the open context menu, and call done once it is gone."""
-
-	def poll(remaining: int) -> None:
-		if remaining and _openMenuItems(processID):
-			core.callLater(_MENU_POLL_MS, poll, remaining - 1)
+	def done(succeeded: bool) -> None:
+		nonlocal command
+		if succeeded:
+			# Translators: Reported when Telegram starts to save the files or photos of a message.
+			ui.message(_("Downloading"))
+			return
+		if wasSelected or not _isSelected(message):
+			fail()
 		else:
-			done()
+			# The command with the menu is over, and this goes on.
+			command = _startMenuCommand()
+			_whenFocused(message, undo, fail)
 
-	KeyboardInputGesture.fromName("escape").send()
-	core.callLater(_MENU_POLL_MS, poll, _FILE_MENU_POLLS)
+	def undo() -> None:
+		KeyboardInputGesture.fromName("control+space").send()
+		fail()
 
+	def select() -> None:
+		if not wasSelected:
+			KeyboardInputGesture.fromName("control+space").send()
+		openMenu(_MENU_POLLS)
 
-def openMessageFile() -> bool:
-	"""Click the file of the focused message. Returns False when focus is not on one.
-
-	Telegram plays a recording, shows a photo or video, and opens a file, or
-	downloads it when it has not been downloaded yet.
-	"""
-	if not isOnMessage():
-		return False
-	message = cast(Any, _focusObject())
-	processID: int = message.processID
-
-	def act(commands: frozenset[str], point: tuple[int, int], finish: Callable[[], None]) -> None:
-		location = message.location
-
-		def click() -> None:
-			if message.location != location:
-				# A message that has just arrived scrolls the chat.
-				finish()
-				# Translators: Reported when a Telegram message moved on the screen before its file could be opened.
-				ui.message(_("The message has moved, try again"))
-				return
-			if _foregroundProcessID() == processID and not _openMenuItems(processID):
-				# Click the point the menu confirmed, wherever the pointer is now.
-				winUser.setCursorPos(*point)
-				mouseHandler.doPrimaryClick()
-				# Translators: Reported when the file of a Telegram message is opened, or its download starts.
-				ui.message(_("Opening or downloading"))
-			core.callLater(_MENU_POLL_MS, finish)
-
-		def stop() -> None:
-			finish()
-			# Translators: Reported when the file of a Telegram message cannot be opened yet.
-			ui.message(_("Still downloading"))
-
-		# A click on a file that is being downloaded would cancel that.
-		isDownloading = bool(commands & _normalizedCommands(_CANCEL_DOWNLOAD_COMMANDS))
-		_closeMenu(processID, stop if isDownloading else click)
-
-	_withMessageFile(act)
-	return True
-
-
-def showMessageFileMenu() -> bool:
-	"""Open the menu for the file of the focused message. Returns False when focus is not on one."""
-	if not isOnMessage():
-		return False
-
-	def act(_commands: frozenset[str], _point: tuple[int, int], finish: Callable[[], None]) -> None:
-		global _menuCommand
-		# The menu stays open, so its focus is announced after all.
-		_menuCommand = None
-		finish()
-		eventHandler.queueEvent("gainFocus", _focusObject())
-
-	_withMessageFile(act)
-	return True
+	_whenFocused(message, select, fail)
 
 
 def isTelegramMessage(obj: object) -> bool:
@@ -2509,32 +2698,40 @@ def _spokenRowName(obj: object, name: str) -> str:
 class _WatchedMessages(NamedTuple):
 	"""The end of the open chat, as it was when it was last looked at."""
 
+	window: Any
 	messageList: Any
-	count: int
 	keys: tuple[str, ...]
+	# Where the focus was when the window had no chat, and how often in a row the window
+	# had no chat, or the chat no messages.
+	focus: Any = None
+	searches: int = 0
 
 
 _watchedMessages: _WatchedMessages | None = None
 _messageWatch: object | None = None
 
 
-def _messageCount(messageList: Any) -> int:
-	"""Return the number of rows in a message list, or -1 where that is not cheap to know."""
-	return -1
+def _lastMessages(messageList: Any, limit: int) -> tuple[tuple[Any, str], ...]:
+	"""Return up to limit messages from the end of a message list, in order, with their names.
 
-
-def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
-	"""Return up to limit messages from the end of a message list, in order. Raises when the list is gone."""
+	Raises when the list is gone. Each message takes one request to Telegram.
+	"""
+	if _elementLeft(messageList) is None:
+		# Telegram shows something else in its place. A hidden widget has no size.
+		raise LookupError("The message list is not shown")
 	client: Any = _uiaHandler().clientObject
 	walker = client.RawViewWalker
-	rows: list[Any] = []
-	element = _usableElement(walker.GetLastChildElement(messageList))
+	request = client.CreateCacheRequest()
+	request.AddProperty(UIAHandler.UIA_ControlTypePropertyId)
+	request.AddProperty(UIAHandler.UIA_NamePropertyId)
+	rows: list[tuple[Any, str]] = []
+	element = _usableElement(walker.GetLastChildElementBuildCache(messageList, request))
 	for _step in range(limit):
 		if element is None:
 			break
-		if element.CurrentControlType == UIAHandler.UIA_ListItemControlTypeId:
-			rows.append(element)
-		element = _usableElement(walker.GetPreviousSiblingElement(element))
+		if element.CachedControlType == UIAHandler.UIA_ListItemControlTypeId:
+			rows.append((element, element.CachedName or ""))
+		element = _usableElement(walker.GetPreviousSiblingElementBuildCache(element, request))
 	return tuple(reversed(rows))
 
 
@@ -2545,7 +2742,8 @@ def _messageObject(row: Any) -> Any:
 
 def _messageKey(name: str) -> str:
 	"""Return what tells a message from the others, without its read state, which changes."""
-	return name.partition("\n")[2] or name
+	state, _separator, rest = name.partition("\n")
+	return rest if rest and (state in _NOT_SEEN_TEXTS or _isSeenText(state)) else name
 
 
 def _isOwnMessage(message: Any, name: str) -> bool:
@@ -2554,55 +2752,102 @@ def _isOwnMessage(message: Any, name: str) -> bool:
 	return state in _NOT_SEEN_TEXTS or _isSeenText(state) or _SEEN_CELL_AUTOMATION_ID in _rowCells(message)
 
 
-def _countNewMessages(old: _WatchedMessages, count: int, keys: tuple[str, ...]) -> int:
+def _isChangedMessage(cells: dict[str, str], old: tuple[str, ...]) -> bool:
+	"""Return whether a message is one of these earlier ones, with a new state or more text."""
+	if _EDITED_CELL_AUTOMATION_ID in cells:
+		return True
+	lasting = [cells[identifier] for identifier in _LASTING_CELL_AUTOMATION_IDS if identifier in cells]
+	if _DOWNLOAD_CELL_AUTOMATION_ID in cells or _DIMENSIONS_CELL_AUTOMATION_ID in cells:
+		lasting.append(cells.get("media_type", ""))
+	text = cells.get(_TEXT_CELL_AUTOMATION_ID, "")
+	return any(
+		all(part in name for part in lasting)
+		# A bot can write its answer bit by bit.
+		and (text in name or any(line and text.startswith(line) for line in name.split("\n")[1:]))
+		for name in old
+	)
+
+
+def _countNewMessages(
+	old: tuple[str, ...],
+	keys: tuple[str, ...],
+	cellsOf: Callable[[int], dict[str, str]],
+) -> int:
 	"""Return how many messages have been added at the end of the chat.
 
-	Telegram loads a long chat in parts, at either end, and a message can change
-	while others arrive. So the old end is looked for in the new one, and nothing
-	is new when it is not there.
+	Telegram loads a long chat in parts, at either end, and messages can change or
+	be deleted while others arrive. So the old end is looked for in the new one,
+	and nothing is new when it is not there. A last part of a few messages cannot
+	be told from messages that have just arrived. CellsOf gives the cells of the
+	message at an index.
 	"""
-	most = min(_MAX_NEW_MESSAGES, len(keys) - 1)
-	if count >= 0:
-		most = min(most, count - old.count)
-	best = bestMatches = 0
-	for added in range(most + 1):
-		matches = sum(
-			before == now for before, now in zip(reversed(old.keys), reversed(keys[: len(keys) - added]))
-		)
-		if matches > bestMatches:
-			best, bestMatches = added, matches
-	return best
+	changes = SequenceMatcher(None, old, keys, autojunk=False).get_opcodes()
+	kept = next((positions for change, *positions in changes if change == "equal"), None)
+	if kept is None:
+		return 0
+	# What comes before the first message that was kept has been loaded from the history.
+	# After it, there are at least as many new messages as there are more of them now.
+	growth = (len(keys) - kept[3]) - (len(old) - kept[1])
+	if growth > _MAX_NEW_MESSAGES:
+		return 0
+	change, oldStart, oldEnd, start, end = changes[-1]
+	# The messages here have changed, or have arrived, maybe as others were deleted.
+	added = 0
+	for index in reversed(range(start, end) if change == "replace" else ()):
+		cells = cellsOf(index)
+		if _TIME_CELL_AUTOMATION_ID not in cells:
+			# A service message or an older Telegram, where this cannot be told.
+			break
+		if _isChangedMessage(cells, old[oldStart:oldEnd]):
+			break
+		added += 1
+	if change == "insert":
+		added = end - start
+	added = max(added, growth)
+	return added if added <= _MAX_NEW_MESSAGES else 0
 
 
 def _readNewMessages() -> None:
 	"""Read the messages from others that have arrived in the open chat since the last look."""
 	global _watchedMessages
 	old = _watchedMessages
+	window = _foregroundObject()
+	searches = 0
+	if old is not None and window == old.window and old.messageList is None:
+		if _focusObject() == old.focus:
+			if old.searches >= _CHAT_SEARCHES:
+				# Nothing has been opened since, so the whole window is not searched again.
+				return
+			searches = old.searches
+		old = None
 	# Forgotten until this look has succeeded, so that a list that is gone is looked for again.
 	_watchedMessages = None
-	messageList = old.messageList if old is not None else _findMessageList()
-	if messageList is None:
-		return
-	count = _messageCount(messageList)
-	if old is not None and count >= 0 and count == old.count:
-		_watchedMessages = old
-		return
-	if count < 0 and old is not None:
-		last = _lastMessages(messageList, 1)
-		if last and old.keys and _messageKey(_currentName(last[0])) == old.keys[-1]:
-			_watchedMessages = old
+	if old is None or window != old.window:
+		# Each window has a chat of its own, and that of a call has none.
+		old = None
+		messageList = _findMessageList()
+		if messageList is None:
+			_watchedMessages = _WatchedMessages(window, None, (), _focusObject(), searches + 1)
 			return
+	else:
+		messageList = old.messageList
 	rows = _lastMessages(messageList, _WATCHED_MESSAGES)
-	names = tuple(map(_currentName, rows))
+	names = tuple(name for _row, name in rows)
 	keys = tuple(map(_messageKey, names))
 	if not keys:
-		# A chat that is still loading, or whose list has been replaced.
+		searches = old.searches if old is not None else 0
+		_watchedMessages = _WatchedMessages(window, messageList, (), searches=searches + 1)
 		return
-	_watchedMessages = _WatchedMessages(messageList, count, keys)
+	_watchedMessages = _WatchedMessages(window, messageList, keys)
 	if old is None:
 		return
-	added = _countNewMessages(old, count, keys)
-	for row, name in zip(rows[len(rows) - added :], names[len(names) - added :]):
+	if old.keys:
+		added = _countNewMessages(old.keys, keys, lambda index: _rowCells(_messageObject(rows[index][0])))
+	else:
+		# A chat that was empty for a while was not loading, so its first messages are new.
+		isNew = old.searches >= _CHAT_SEARCHES and len(keys) <= _MAX_NEW_MESSAGES
+		added = len(keys) if isNew else 0
+	for row, name in rows[len(rows) - added :]:
 		message = _messageObject(row)
 		if name and not _isOwnMessage(message, name):
 			ui.message(_spokenRowName(message, name))
@@ -2999,8 +3244,8 @@ if not _hasUIA:
 		_isInForegroundWindow,
 		_isMessageRow,
 		_isNamedList,
+		_isSelected,
 		_lastMessages,
-		_messageCount,
 		_messageListOf,
 		_messageObject,
 		_openMenuItems,
