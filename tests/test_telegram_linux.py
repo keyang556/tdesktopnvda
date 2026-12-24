@@ -46,6 +46,9 @@ class _Node:
 	def doAction(self, index):
 		self.actions.append(index)
 
+	def getChild(self, index):
+		return self.children[index]
+
 	def hide(self):
 		self.atspiStates -= {"showing"}
 		return self
@@ -334,6 +337,101 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(reply.actions, [0])
 		self.assertEqual(self.messages, [])
 
+	def _messages(self, *names):
+		rows = [_Node("list item", name) for name in names]
+		for row in rows:
+			row.parent = self.main.messageList
+		return rows
+
+	def _look(self):
+		"""Let the add-on look at the open chat once."""
+		function, args = self.state.calls.pop(0)
+		function(*args)
+		self.assertEqual(len(self.state.calls), 1)
+
+	def _watch(self, *names):
+		self.main.messageList.children = self._messages(*names)
+		self.inForeground = True
+		self.module.watchMessages(lambda: self.inForeground)
+		self._look()
+		self.assertEqual(self.messages, [])
+
+	def test_reads_new_messages_from_others_once(self):
+		rows = self.main.messageList.children
+		self._watch("Bob\nOne\nReceived at 10:00")
+		rows = self.main.messageList.children
+		rows += self._messages(
+			"Not seen\nMe\nTwo\nSent at 10:01",
+			"Bob\nThree\nReceived at 10:02",
+			"Alice joined the group",
+		)
+		self._look()
+		self._look()
+		self.assertEqual(self.messages, ["Bob\nThree\nReceived at 10:02", "Alice joined the group"])
+
+	def test_reads_the_same_text_again(self):
+		self._watch("Bob\nHi\nReceived at 9:00", "Bob\nOk\nReceived at 10:00")
+		self.main.messageList.children += self._messages("Bob\nOk\nReceived at 10:00")
+		self._look()
+		self.assertEqual(self.messages, ["Bob\nOk\nReceived at 10:00"])
+
+	def test_reads_a_new_message_below_the_unread_mark(self):
+		self._watch("Seen\nMe\nOne", "Not seen\nMe\nTwo")
+		one, two = self.main.messageList.children
+		two.atspiName = two.name = "Seen\nMe\nTwo"
+		bar = _Node("separator", "Unread messages")
+		self.main.messageList.children = [one, two, bar, *self._messages("Bob\nThree")]
+		self._look()
+		self.assertEqual(self.messages, ["Bob\nThree"])
+
+	def test_does_not_read_messages_loaded_from_history(self):
+		self._watch("Bob\nTen", "Bob\nEleven")
+		messageList = self.main.messageList
+		messageList.children = self._messages("Bob\nEight", "Bob\nNine") + messageList.children
+		self._look()
+		messageList.children += self._messages(*(f"Bob\n{number}" for number in range(12, 62)))
+		self._look()
+		del messageList.children[-1]
+		self._look()
+		self.assertEqual(self.messages, [])
+
+	def test_does_not_read_a_chat_that_is_opened(self):
+		self._watch("Bob\nOne")
+		old = self.main.messageList
+		new = _Node("list", "Messages", states={"multiselectable"})
+		new.children = self._messages("Carol\nHello", "Carol\nThere")
+		new.parent = old.parent
+		old.parent.children = [new]
+		old.hide()
+		for _step in range(3):
+			self._look()
+		self.assertEqual(self.messages, [])
+		new.children += self._messages("Carol\nNow")
+		self._look()
+		self.assertEqual(self.messages, ["Carol\nNow"])
+
+	def test_reads_nothing_that_came_while_telegram_was_behind(self):
+		self._watch("Bob\nOne")
+		self.inForeground = False
+		self._look()
+		self.main.messageList.children += self._messages("Bob\nTwo")
+		self._look()
+		self.inForeground = True
+		self._look()
+		self.assertEqual(self.messages, [])
+
+	def test_can_be_told_not_to_read_new_messages(self):
+		self.module._SETTING_DEFAULTS["readNewMessages"] = False
+		self._watch("Bob\nOne")
+		self.main.messageList.children += self._messages("Bob\nTwo")
+		self._look()
+		self.assertEqual(self.messages, [])
+
+	def test_stops_looking_for_new_messages(self):
+		self._watch("Bob\nOne")
+		self.module.stopWatchingMessages()
+		self.runCalls(limit=2)
+
 	def _fileMessage(self, *commands, bubble=(1000, 330, 200, 60)):
 		"""Put a file in the message, whose menu has these commands more than a message's."""
 		focus = self.state.focus = self.main.message
@@ -396,6 +494,29 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self.messages, ["Opening or downloading"])
 		self.assertEqual(self.state.pointer, (5, 5))
 
+	def test_does_not_click_when_the_chat_scrolls(self):
+		self._fileMessage("Save As...")
+		click = self.state.click
+
+		def scrolled(button):
+			click(button)
+			if self.state.focus.atspiRole == "menu item" and self.clicks[-1][1]:
+				self.scrollNext = True
+
+		self.scrollNext = False
+		self.state.click = scrolled
+		self.module.openMessageFile()
+		for _step in range(200):
+			if not self.state.calls:
+				break
+			function, args = self.state.calls.pop(0)
+			function(*args)
+			if self.scrollNext and self.state.focus is self.main.message:
+				self.main.message.location = (400, 250, 800, 100)
+		self.assertNotIn("left", [button for button, _onFile in self.clicks])
+		self.assertEqual(self.messages, ["The message has moved, try again"])
+		self.assertEqual(self.state.pointer, (5, 5))
+
 	def test_does_not_cancel_a_download(self):
 		self._fileMessage("Cancel Download")
 		self.module.openMessageFile()
@@ -456,6 +577,38 @@ class TelegramLinuxTests(unittest.TestCase):
 			self.module._readReply(self.module._rowCells(message), name),
 			"Alice\nIn reply to Bob\nSounds good",
 		)
+
+	def _oldMessage(self, name, *labels):
+		"""Focus a message as Telegram before 7.5.4 gives it, with only the labels of its cells."""
+		row = _Node("list item", name, *(_Node("table cell", label) for label in labels))
+		_Node("list", "Messages", row, states={"multiselectable"})
+		self.state.focus = row
+		return self.module._spokenRowName(row, name)
+
+	def test_reads_replies_of_earlier_versions(self):
+		spoken = self._oldMessage(
+			"Seen\nMe\nIn reply to Bob: Meet at 10:30?\nSounds good\nSent at 10:31",
+			*("Seen", "Sender", "Reply", "Message", "Delivery", "Time"),
+		)
+		self.assertEqual(spoken, "You\nIn reply to Bob\nSounds good\nSent at 10:31")
+		self.module.reportReplyQuote()
+		self.assertEqual(self.messages, ["Bob: Meet at 10:30?"])
+
+	def test_leaves_replies_of_several_lines_as_they_are(self):
+		name = "Bob\nIn reply to Me: One\nTwo\nThree\nReceived at 10:31"
+		self.assertEqual(self._oldMessage(name, "Sender", "Reply", "Message", "Delivery", "Time"), name)
+		self.module.reportReplyQuote()
+		self.assertEqual(self.messages, ["Me: One"])
+
+	def test_leaves_other_messages_of_earlier_versions_as_they_are(self):
+		for name, labels in (
+			("Bob\nReply\nReceived at 10:31", ("Sender", "Message", "Delivery", "Time")),
+			("Alice joined\nthe\ngroup", ("Message",)),
+			("", ("Sender", "Reply", "Message", "Delivery", "Time")),
+		):
+			with self.subTest(name=name):
+				self.assertEqual(self._oldMessage(name, *labels), name)
+				self.assertNotIn("reply", self.module._rowCells(self.state.focus))
 
 	def test_ignores_cells_without_identifiers(self):
 		self.main.message.children = [_Node("table cell", "Text")]

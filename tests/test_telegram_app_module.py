@@ -2289,6 +2289,56 @@ class TelegramMenuCommandTests(unittest.TestCase):
 				self.assertFalse(self.module.silencesFocus(items[0]))
 		self.assertEqual(self.messages, [])
 
+	def _openFile(self, command, *commands):
+		"""Run a file command on a message whose file has these commands in its menu."""
+		module = self.module
+		module._testApi.focusObject.location = (400, 300, 800, 100)
+		module._testApi.foregroundObject.location = (0, 0, 1280, 900)
+		pointer = [5, 5]
+		clicks = []
+		module.winUser.getKeyState = lambda key: 0
+		module.winUser.getCursorPos = lambda: tuple(pointer)
+		module.winUser.setCursorPos = lambda x, y: pointer.__setitem__(slice(None), (x, y))
+
+		def rightClick():
+			# The file is at the right, below the sender's name.
+			onFile = pointer[0] >= 1000 and pointer[1] >= 330
+			clicks.append(("right", onFile))
+			self._openMenu("Reply", *(commands if onFile else ()))
+
+		def send(name):
+			self.sent.append(name)
+			module._testClient.root = _FakeUIA()
+
+		module.mouseHandler.doSecondaryClick = rightClick
+		module.mouseHandler.doPrimaryClick = lambda: clicks.append(("left", tuple(pointer)))
+		module.KeyboardInputGesture = types.SimpleNamespace(
+			fromName=lambda name: types.SimpleNamespace(send=lambda: send(name)),
+		)
+		events = []
+		module.eventHandler.queueEvent = lambda name, obj: events.append(name)
+		self.assertTrue(command())
+		self._runTimers()
+		self.assertEqual(pointer, [5, 5])
+		return clicks, events
+
+	def test_a_file_is_clicked_where_its_menu_was(self):
+		clicks, _events = self._openFile(self.module.openMessageFile, "Save As...", "Show in Folder")
+		self.assertEqual(clicks[-2:], [("right", True), ("left", (1090, 345))])
+		self.assertEqual([button for button, _where in clicks].count("left"), 1)
+		self.assertEqual(self.messages, ["Opening or downloading"])
+
+	def test_a_download_is_not_cancelled(self):
+		clicks, _events = self._openFile(self.module.openMessageFile, "Cancel Download")
+		self.assertNotIn("left", [button for button, _where in clicks])
+		self.assertEqual(self.messages, ["Still downloading"])
+
+	def test_the_menu_of_a_file_stays_open(self):
+		clicks, events = self._openFile(self.module.showMessageFileMenu, "Save As...")
+		self.assertEqual(clicks[-1], ("right", True))
+		self.assertEqual(events, ["gainFocus"])
+		self.assertTrue(self.module._openMenuItems(1))
+
 	def test_the_menu_is_awaited(self):
 		self.module.replyToMessage()
 		function, args = self.module._testCore.calls.pop(0)
@@ -2360,6 +2410,63 @@ class TelegramMenuCommandTests(unittest.TestCase):
 
 
 _WINDOW_BAR = "class Ui::SlideWrap<class Ui::`anonymous namespace'::Bar>"
+
+
+class NewMessageTests(unittest.TestCase):
+	def setUp(self):
+		self.module = _loadTelegramModule()
+		self.rows = []
+		test = self
+
+		class Row:
+			CurrentControlType = self.module.UIAHandler.UIA_ListItemControlTypeId
+
+			def __init__(self, name):
+				self.CurrentName = name
+
+			def GetCurrentPropertyValue(self, propertyId):
+				return self.CurrentName
+
+			def buildUpdatedCache(self, request):
+				return self
+
+		class Walker:
+			def GetLastChildElement(self, element):
+				return test.rows[-1] if test.rows else None
+
+			def GetPreviousSiblingElement(self, element):
+				index = test.rows.index(element)
+				return test.rows[index - 1] if index else None
+
+		self.Row = Row
+		self.module._uiaHandler = lambda: types.SimpleNamespace(
+			clientObject=types.SimpleNamespace(RawViewWalker=Walker()),
+			baseCacheRequest=None,
+		)
+		self.module.UIA = lambda UIAElement: UIAElement
+		self.module._findMessageList = lambda: "list"
+		self.read = []
+		self.module._spokenRowName = lambda message, name: name
+		self.module._rowCells = lambda message: {}
+		self.module.ui = types.SimpleNamespace(message=self.read.append)
+
+	def _look(self, *names):
+		self.rows[:] = [self.Row(name) for name in names]
+		self.module._readNewMessages()
+
+	def test_new_messages_are_read_without_knowing_their_number(self):
+		chat = ["Bob\nOne", "Seen\nMe\nTwo", "Bob\nThree"]
+		self._look(*chat)
+		self._look(*chat)
+		self._look("Bob\nZero", *chat)
+		self._look(*chat, "Not seen\nMe\nFour", "Bob\nFive")
+		self._look(*chat, "Seen\nMe\nFour", "Bob\nFive")
+		self.assertEqual(self.read, ["Bob\nFive"])
+
+	def test_a_message_that_changes_is_not_new(self):
+		self._look("Bob\nOne", "Bob\nFile, Downloading")
+		self._look("Bob\nOne", "Bob\nFile, Ready")
+		self.assertEqual(self.read, [])
 
 
 class VersionInformationTests(unittest.TestCase):

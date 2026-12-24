@@ -17,6 +17,7 @@ Telegram Desktop Accessibility is an add-on for Telegram Desktop, for NVDA on Wi
 * Replies can be read in three ways, chosen in NVDA's settings: as Telegram reads them, with the whole original message before the reply; like Unigram, with who is replied to and then the reply only; or like LINE MR, with the reply first and then "Original message: " and its text. Like Unigram is the default. Apart from "Original message", Telegram's own wording is kept, so it follows Telegram's display language.
 * `Left Arrow` on a reply reads who wrote the original message and all of its text, as in UnigramPlus: "Bob: Meet at 10:30?". It does so whichever way replies are read.
 * `Enter` on a message replies to it, and `Backspace` edits it. While messages are selected, `Backspace` still deletes them, as in Telegram.
+* New messages in the open chat are read as they arrive, while Telegram is in the foreground. Your own are not. It can be turned off in the add-on's settings.
 * `Alt+O` on a message plays or opens its file, photo, video or recording, or downloads it first; press it again once it is downloaded. `Alt+F` opens Telegram's menu for the file, with Save As, Show in Folder and Cancel Download. Telegram offers neither from the keyboard, so the add-on moves the mouse to the file, clicks, and puts the mouse back. A voice message, music or a round video also plays and pauses with `Space`, which is Telegram's own key.
 * `Alt+S` switches the playback speed of a voice message and reports the new speed, and `Alt+E` closes the audio player. Focus stays where it is.
 * The reading adjustments of UnigramPlus for messages and the chat list are available, each with its own setting. Those that leave something out of the chat list are off by default.
@@ -67,7 +68,7 @@ On Linux with Linda, the commands are the same, with these differences:
 * Telegram's buttons cannot be pressed from another program there, so the add-on focuses the button and presses `Space` as soon as you release the shortcut. This applies to `Alt+M`, `Alt+S`, `Alt+E` and the call commands.
 * `NVDA+Alt+V` shows no version of Telegram for most Linux packages, as their program files do not carry one.
 
-As on Windows, the settings for how messages, replies and chats are read, and `Left Arrow` on a reply, need Telegram Desktop 7.5.4 or later.
+The settings for how messages, replies and chats are read need Telegram Desktop 7.5.4 or later. On Linux, the ones for the sender, "Seen" and replies, and `Left Arrow` on a reply, also work with earlier versions. There a reply of several lines is still read as Telegram reads it, and `Left Arrow` reads only the first line of its original message.
 
 To use different keys, open NVDA menu > Preferences > Input Gestures, expand the "Telegram Desktop Accessibility" category, and add or remove a gesture for any command.
 

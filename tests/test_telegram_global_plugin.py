@@ -28,6 +28,7 @@ _SETTINGS = {
 	"CHAT_TYPE_NOT_SAID": "none",
 	"SAY_MUTED_CHATS": "sayMutedChats",
 	"OMIT_LIST_NAMES": "omitListNames",
+	"READ_NEW_MESSAGES": "readNewMessages",
 }
 # The commands that act anywhere in Telegram, with their default gestures.
 _PLAIN_COMMANDS = {
@@ -43,6 +44,7 @@ _CHECK_BOX_SETTINGS = (
 	"textBeforeMedia",
 	"omitChatStatus",
 	"sayMutedChats",
+	"readNewMessages",
 	"omitListNames",
 )
 
@@ -164,6 +166,9 @@ def _loadGlobalPluginModule():
 	for name in _PLAIN_COMMANDS:
 		setattr(telegramModule, name, lambda name=name: telegramModule.calls.append(name))
 	telegramModule.showVersions = lambda name, version: telegramModule.calls.append((name, version))
+	telegramModule.watching = None
+	telegramModule.watchMessages = lambda isInForeground: setattr(telegramModule, "watching", isInForeground)
+	telegramModule.stopWatchingMessages = lambda: setattr(telegramModule, "watching", None)
 	telegramModule.silenced = False
 	telegramModule.silencesFocus = lambda obj, entered=False: telegramModule.silenced
 	telegramModule.listNameOmitted = False
@@ -451,6 +456,13 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		self.assertIn(self.module.TelegramSettingsPanel, categories)
 		plugin.terminate()
 		self.assertNotIn(self.module.TelegramSettingsPanel, categories)
+
+	def test_new_messages_are_watched_while_the_plugin_runs(self):
+		telegram = self.module._telegramModule
+		plugin = self.module.GlobalPlugin()
+		self.assertIs(telegram.watching, self.module._telegramIsInForeground)
+		plugin.terminate()
+		self.assertIsNone(telegram.watching)
 
 	def _fillSettings(self):
 		section = self.module._testConfig.conf["telegramDesktop"]

@@ -171,8 +171,9 @@ def _cellTexts(obj: Any) -> Iterator[tuple[str, str, str]]:
 	for cell in _children(obj):
 		identifier = cell.accessibleId
 		# Before 7.5.4 the cells have no identifiers, and Qt gives a path of class names.
-		if identifier and "." not in identifier and ":" not in identifier:
-			yield identifier, cell.atspiName, cell.description or ""
+		if "." in identifier or ":" in identifier:
+			identifier = ""
+		yield identifier, cell.atspiName, cell.description or ""
 
 
 def _windowTitle() -> str:
@@ -279,6 +280,24 @@ def _selectedChild(element: Any) -> Any | None:
 		# The list passes the focus on to the selected folder itself.
 		return None
 	return next((child for child in _children(element) if "selected" in _atspiStates(child)), None)
+
+
+def _messageCount(messageList: Any) -> int:
+	if not _isShowing(messageList):
+		# Telegram has opened another chat, with a list of its own.
+		raise LookupError("The message list is gone")
+	return messageList.childCount
+
+
+def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
+	count = messageList.childCount
+	rows = (messageList.getChild(index) for index in range(max(0, count - limit), count))
+	# The mark above the unread messages is a row too.
+	return tuple(row for row in rows if _atspiRole(row) == "list item")
+
+
+def _messageObject(row: Any) -> Any:
+	return row
 
 
 def _messageListOf(message: Any) -> Any | None:

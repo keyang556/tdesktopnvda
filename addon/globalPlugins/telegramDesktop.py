@@ -229,6 +229,10 @@ class TelegramSettingsPanel(SettingsPanel):
 		)
 		# Translators: A setting to say in the chat list that a chat is muted.
 		self._addCheckBox(helper, module.SAY_MUTED_CHATS, _("Announce muted chats in the chat list"))
+		# Translators: A setting to read each message that arrives in the open chat, wherever the focus is in Telegram.
+		self._addCheckBox(
+			helper, module.READ_NEW_MESSAGES, _("Read new messages in the open chat as they arrive")
+		)
 		self._addCheckBox(
 			helper,
 			module.OMIT_LIST_NAMES,
@@ -273,8 +277,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def __init__(self) -> None:
 		super().__init__()
 		NVDASettingsDialog.categoryClasses.append(TelegramSettingsPanel)
+		_telegramModule.watchMessages(_telegramIsInForeground)
 
 	def terminate(self) -> None:
+		_telegramModule.stopWatchingMessages()
 		try:
 			NVDASettingsDialog.categoryClasses.remove(TelegramSettingsPanel)
 		except ValueError:

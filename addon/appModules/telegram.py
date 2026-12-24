@@ -137,6 +137,8 @@ CHAT_TYPE_NOT_SAID = "none"
 SAY_MUTED_CHATS = "sayMutedChats"
 #: Leave out the name of the chat list and of the message list when focus enters them.
 OMIT_LIST_NAMES = "omitListNames"
+# Whether messages that arrive in the open chat are read at once.
+READ_NEW_MESSAGES = "readNewMessages"
 CONFIG_SPEC = {
 	# How a reply is read on focus. Left Arrow reads the original message in any case.
 	REPLY_READING: (
@@ -157,6 +159,7 @@ CONFIG_SPEC = {
 	),
 	SAY_MUTED_CHATS: "boolean(default=True)",
 	OMIT_LIST_NAMES: "boolean(default=False)",
+	READ_NEW_MESSAGES: "boolean(default=True)",
 }
 # The defaults again, for when the global plug-in has not registered the settings.
 _SETTING_DEFAULTS: dict[str, Any] = {
@@ -169,6 +172,7 @@ _SETTING_DEFAULTS: dict[str, Any] = {
 	CHAT_TYPE_POSITION: CHAT_TYPE_BEFORE_NAME,
 	SAY_MUTED_CHATS: True,
 	OMIT_LIST_NAMES: False,
+	READ_NEW_MESSAGES: True,
 }
 # Telegram gives each part of a message a cell of its own, and since 7.5.4 each
 # cell carries a fixed, untranslated AutomationId naming the part it holds.
@@ -262,6 +266,60 @@ _SEEN_TEXTS = frozenset(
 		"已读",
 		"見ました",
 		"읽음",
+	),
+)
+# Telegram's translations of lng_sr_message_not_seen, which opens a message just sent.
+_NOT_SEEN_TEXTS = frozenset(
+	(
+		"Belum dibaca",
+		"Chưa xem",
+		"Ei katsottu",
+		"Görülmedi",
+		"Ikke set",
+		"Ikke sett",
+		"Koʻrilmagan",
+		"Nav izlasīta",
+		"Neperskaityta",
+		"Neprečítané",
+		"Neviděno",
+		"Ni prebrano",
+		"Nicht gesehen",
+		"Nie wyświetlona",
+		"Niet gezien",
+		"Nije pročitano",
+		"Nije viđeno",
+		"No visto",
+		"Non vista",
+		"Non visto",
+		"Non vu",
+		"Not seen",
+		"Nu a fost văzut",
+		"Não vista",
+		"Não visto",
+		"Olvasatlan",
+		"Oläst",
+		"Oxunmayıb",
+		"Per llegir",
+		"Pole nähtud",
+		"Tak dilihat",
+		"Δεν αναγνώστηκε",
+		"Көрілмеді",
+		"Не прагледжана",
+		"Не просмотрено",
+		"Не прочитано",
+		"Непрочетено",
+		"Није виђено",
+		"Չկարդացված",
+		"לא נצפה",
+		"دیده نشده",
+		"नपढिएको",
+		"नहीं देखा गया",
+		"ยังไม่ได้อ่าน",
+		"წაკითხული არ არის",
+		"未讀",
+		"未读",
+		"閲覧なし",
+		"확인하지 않음",
 	),
 )
 _REPLY_COMMANDS = frozenset(
@@ -544,6 +602,11 @@ _DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2066\u2067\u2068\u2069\
 # How often, and how many times, to look for the context menu of a message.
 _MENU_POLL_MS = 50
 _MENU_POLLS = 30
+# How often to look for new messages, how many at the end of the chat to compare,
+# and how many can arrive between two looks. More are a part of the chat being loaded.
+_MESSAGE_WATCH_MS = 1000
+_WATCHED_MESSAGES = 16
+_MAX_NEW_MESSAGES = 8
 # Telegram opens the menu of a click at once, or not at all.
 _FILE_MENU_POLLS = 6
 # Where to look for the file of a message, in pixels: this far from either side of
@@ -2048,10 +2111,19 @@ def openMessageFile() -> bool:
 	"""
 	if not isOnMessage():
 		return False
-	processID: int = cast(Any, _focusObject()).processID
+	message = cast(Any, _focusObject())
+	processID: int = message.processID
 
 	def act(commands: frozenset[str], point: tuple[int, int], finish: Callable[[], None]) -> None:
+		location = message.location
+
 		def click() -> None:
+			if message.location != location:
+				# A message that has just arrived scrolls the chat.
+				finish()
+				# Translators: Reported when a Telegram message moved on the screen before its file could be opened.
+				ui.message(_("The message has moved, try again"))
+				return
 			if _foregroundProcessID() == processID and not _openMenuItems(processID):
 				# Click the point the menu confirmed, wherever the pointer is now.
 				winUser.setCursorPos(*point)
@@ -2188,14 +2260,43 @@ def _cellTexts(obj: object) -> Iterator[tuple[str, str, str]]:
 def _rowCells(obj: object) -> dict[str, str]:
 	"""Return the parts of a message or chat by the identifier of their cells."""
 	cells: dict[str, str] = {}
+	labels: list[str] = []
 	try:
 		for identifier, text, label in _cellTexts(obj):
-			if isinstance(identifier, str) and identifier and isinstance(text, str) and text:
+			if not identifier and isinstance(text, str):
+				labels.append(text)
+			elif isinstance(identifier, str) and isinstance(text, str) and text:
 				cells.setdefault(identifier, text)
 				if isinstance(label, str):
 					_learnTelegramWords(identifier, text, label)
 	except Exception:
 		log.debugWarning("Telegram row cells could not be read", exc_info=True)
+	return cells or _cellsFromLabels(_providerName(obj), labels)
+
+
+def _cellsFromLabels(name: str, labels: list[str]) -> dict[str, str]:
+	"""Return the first parts of a message from its name, for Telegram before 7.5.4.
+
+	Its cells hold only their labels: "Seen", "Sender", "Reply" and so on. Each
+	of the first ones has a line of the name. A quoted message can have several
+	lines, and so can the reply itself, so where the quote may go on it is given
+	as "quote" instead, which is only good for reading it alone.
+	"""
+	lines = name.split("\n")
+	# A message has at least a sender, a content, a delivery state and a time, unlike a service message or a chat.
+	if len(labels) < 4 or len(lines) < 3:
+		return {}
+	cells: dict[str, str] = {}
+	isOwn = _isSeenText(labels[0])
+	if isOwn:
+		cells[_SEEN_CELL_AUTOMATION_ID] = lines[0]
+	cells[_SENDER_CELL_AUTOMATION_ID] = lines[isOwn]
+	# After the sender there can be the bot that a message was sent with.
+	for index, label in enumerate(labels[: isOwn + 3]):
+		if index > isOwn and label in _REPLY_COMMANDS and index < len(lines) - 2:
+			isWhole = len(lines) - index == 3
+			cells[_REPLY_CELL_AUTOMATION_ID if isWhole else "quote"] = lines[index]
+			cells[_DELIVERY_CELL_AUTOMATION_ID] = lines[-1].partition(" ")[0]
 	return cells
 
 
@@ -2402,6 +2503,139 @@ def _spokenRowName(obj: object, name: str) -> str:
 	return _readTextBeforeMedia(cells, _readMessageOpening(obj, cells, _readReply(cells, name)))
 
 
+class _WatchedMessages(NamedTuple):
+	"""The end of the open chat, as it was when it was last looked at."""
+
+	messageList: Any
+	count: int
+	keys: tuple[str, ...]
+
+
+_watchedMessages: _WatchedMessages | None = None
+_messageWatch: object | None = None
+
+
+def _messageCount(messageList: Any) -> int:
+	"""Return the number of rows in a message list, or -1 where that is not cheap to know."""
+	return -1
+
+
+def _lastMessages(messageList: Any, limit: int) -> tuple[Any, ...]:
+	"""Return up to limit messages from the end of a message list, in order. Raises when the list is gone."""
+	client: Any = _uiaHandler().clientObject
+	walker = client.RawViewWalker
+	rows: list[Any] = []
+	element = _usableElement(walker.GetLastChildElement(messageList))
+	for _step in range(limit):
+		if element is None:
+			break
+		if element.CurrentControlType == UIAHandler.UIA_ListItemControlTypeId:
+			rows.append(element)
+		element = _usableElement(walker.GetPreviousSiblingElement(element))
+	return tuple(reversed(rows))
+
+
+def _messageObject(row: Any) -> Any:
+	"""Return the NVDA object of a row that ``_lastMessages`` found."""
+	return UIA(UIAElement=row.buildUpdatedCache(_uiaHandler().baseCacheRequest))
+
+
+def _messageKey(name: str) -> str:
+	"""Return what tells a message from the others, without its read state, which changes."""
+	return name.partition("\n")[2] or name
+
+
+def _isOwnMessage(message: Any, name: str) -> bool:
+	# Telegram gives a read state, which comes first, only to one's own messages.
+	state = name.partition("\n")[0]
+	return state in _NOT_SEEN_TEXTS or _isSeenText(state) or _SEEN_CELL_AUTOMATION_ID in _rowCells(message)
+
+
+def _countNewMessages(old: _WatchedMessages, count: int, keys: tuple[str, ...]) -> int:
+	"""Return how many messages have been added at the end of the chat.
+
+	Telegram loads a long chat in parts, at either end, and a message can change
+	while others arrive. So the old end is looked for in the new one, and nothing
+	is new when it is not there.
+	"""
+	most = min(_MAX_NEW_MESSAGES, len(keys) - 1)
+	if count >= 0:
+		most = min(most, count - old.count)
+	best = bestMatches = 0
+	for added in range(most + 1):
+		matches = sum(
+			before == now for before, now in zip(reversed(old.keys), reversed(keys[: len(keys) - added]))
+		)
+		if matches > bestMatches:
+			best, bestMatches = added, matches
+	return best
+
+
+def _readNewMessages() -> None:
+	"""Read the messages from others that have arrived in the open chat since the last look."""
+	global _watchedMessages
+	old = _watchedMessages
+	# Forgotten until this look has succeeded, so that a list that is gone is looked for again.
+	_watchedMessages = None
+	messageList = old.messageList if old is not None else _findMessageList()
+	if messageList is None:
+		return
+	count = _messageCount(messageList)
+	if old is not None and count >= 0 and count == old.count:
+		_watchedMessages = old
+		return
+	if count < 0 and old is not None:
+		last = _lastMessages(messageList, 1)
+		if last and old.keys and _messageKey(_currentName(last[0])) == old.keys[-1]:
+			_watchedMessages = old
+			return
+	rows = _lastMessages(messageList, _WATCHED_MESSAGES)
+	names = tuple(map(_currentName, rows))
+	keys = tuple(map(_messageKey, names))
+	if not keys:
+		# A chat that is still loading, or whose list has been replaced.
+		return
+	_watchedMessages = _WatchedMessages(messageList, count, keys)
+	if old is None:
+		return
+	added = _countNewMessages(old, count, keys)
+	for row, name in zip(rows[len(rows) - added :], names[len(names) - added :]):
+		message = _messageObject(row)
+		if name and not _isOwnMessage(message, name):
+			ui.message(_spokenRowName(message, name))
+
+
+def watchMessages(isTelegramInForeground: Callable[[], bool]) -> None:
+	"""Read new messages in the open chat from now on, while Telegram is in the foreground.
+
+	Telegram sends no event when a message arrives, so the end of the chat is
+	looked at regularly. Behind another window Telegram shows notifications.
+	"""
+	global _messageWatch
+	watch = _messageWatch = object()
+
+	def look() -> None:
+		global _watchedMessages
+		if _messageWatch is not watch:
+			return
+		try:
+			if _setting(READ_NEW_MESSAGES) and isTelegramInForeground():
+				_readNewMessages()
+			else:
+				_watchedMessages = None
+		except Exception:
+			_watchedMessages = None
+			log.debugWarning("Telegram's new messages could not be read", exc_info=True)
+		core.callLater(_MESSAGE_WATCH_MS, look)
+
+	core.callLater(_MESSAGE_WATCH_MS, look)
+
+
+def stopWatchingMessages() -> None:
+	global _messageWatch, _watchedMessages
+	_messageWatch = _watchedMessages = None
+
+
 def omitsListName(obj: object) -> bool:
 	"""Return whether focus entering this object should pass without its name."""
 	return bool(_setting(OMIT_LIST_NAMES)) and _isNamedList(obj)
@@ -2425,7 +2659,8 @@ def reportReplyQuote() -> bool:
 	"""
 	if not isOnMessage():
 		return False
-	reply = _rowCells(_focusObject()).get(_REPLY_CELL_AUTOMATION_ID)
+	cells = _rowCells(_focusObject())
+	reply = cells.get(_REPLY_CELL_AUTOMATION_ID) or cells.get("quote")
 	if not reply:
 		# Translators: Reported when Left Arrow is pressed on a Telegram message that does not reply to another.
 		ui.message(_("Not a reply"))
@@ -2761,7 +2996,10 @@ if not _hasUIA:
 		_isInForegroundWindow,
 		_isMessageRow,
 		_isNamedList,
+		_lastMessages,
+		_messageCount,
 		_messageListOf,
+		_messageObject,
 		_openMenuItems,
 		_press,
 		_pressTakesFocus,
