@@ -461,6 +461,14 @@ def _findTelegramChatList(root: Any) -> Any | None:
 	return next((obj for obj in _walk(root) if _isChatList(obj)), None)
 
 
+def _chatRowsWith(text: str) -> tuple[Any, ...]:
+	"""Return the rows of the chat list in the foreground window with this text in their names."""
+	chatList = _findTelegramChatList(api.getForegroundObject())
+	if chatList is None:
+		return ()
+	return tuple(row for row in _children(chatList) if text in _currentName(row))
+
+
 def _findChatListItem(chatList: Any) -> Any | None:
 	"""Return the focused chat, or the list, which passes the focus on to its selected or first chat."""
 	focus = api.getFocusObject()

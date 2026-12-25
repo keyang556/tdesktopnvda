@@ -207,6 +207,9 @@ msgstr "不读出会话类型"
 msgid "Announce muted chats in the chat list"
 msgstr "在会话列表中读出已静音的会话"
 
+msgid "Play a sound when a message is sent"
+msgstr "消息发送后播放声音"
+
 msgid "Omit the names of the chat list and message list when entering them"
 msgstr "进入会话列表和消息列表时省略列表名称"
 

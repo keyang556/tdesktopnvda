@@ -29,6 +29,7 @@ _SETTINGS = {
 	"SAY_MUTED_CHATS": "sayMutedChats",
 	"OMIT_LIST_NAMES": "omitListNames",
 	"READ_NEW_MESSAGES": "readNewMessages",
+	"PLAY_SENT_SOUND": "playSentSound",
 }
 # The commands that act anywhere in Telegram, with their default gestures.
 _PLAIN_COMMANDS = {
@@ -45,6 +46,7 @@ _CHECK_BOX_SETTINGS = (
 	"omitChatStatus",
 	"sayMutedChats",
 	"readNewMessages",
+	"playSentSound",
 	"omitListNames",
 )
 

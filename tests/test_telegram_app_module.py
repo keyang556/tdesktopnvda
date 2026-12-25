@@ -2783,6 +2783,137 @@ class NewMessageTests(unittest.TestCase):
 		self._look()
 		self.assertEqual(len(searches), 4)
 
+	def _useDelivery(self):
+		"""Give the messages cells, and count the sounds. A message is a dict here, kept between looks."""
+		self.sounds = []
+		self.module._playSentSound = lambda: self.sounds.append(1)
+		self.module._messageObject = lambda row: row
+
+		def cells(row):
+			if row not in self.rows:
+				raise RuntimeError("the message is gone")
+			seen, sender, text, delivery = row.CachedName.split("\n")
+			found = {"sender": sender, "message": text, "delivery": delivery, "time": "at 10:00"}
+			return {**found, "seen": seen} if seen else found
+
+		self.module._rowCells = cells
+
+	def _add(self, text, delivery, seen="Ongezien"):
+		# "Ongezien" is in no table, so nothing here depends on Telegram's language.
+		row = self.Row(f"{seen}\nIk\n{text}\n{delivery}")
+		self.rows.append(row)
+		return row
+
+	def _sounds(self):
+		self.module._readNewMessages()
+		count = len(self.sounds)
+		self.sounds.clear()
+		return count
+
+	def test_a_sound_tells_that_a_message_is_sent(self):
+		self._useDelivery()
+		self._add("One", "Verzonden")
+		self.assertEqual(self._sounds(), 0)
+		self._add("Two", "Verzonden")
+		self.assertEqual(self._sounds(), 1)
+		self.assertEqual(self._sounds(), 0)
+		self._add("From Bob", "Ontvangen", seen="")
+		self.assertEqual(self._sounds(), 0)
+
+	def test_the_sound_waits_until_the_message_is_sent(self):
+		self._useDelivery()
+		self._add("One", "Verzonden")
+		self._sounds()
+		first, second = self._add("Two", "Verzenden"), self._add("Three", "Verzenden")
+		self.assertEqual([self._sounds(), self._sounds()], [0, 0])
+		for row in (first, second):
+			row.CachedName = row.CachedName.replace("Verzenden", "Verzonden")
+			self.assertEqual([self._sounds(), self._sounds()], [1, 0])
+		self.assertIsNone(self.module._watchedMessages.sending)
+
+	def test_a_message_that_fails_or_is_deleted_has_no_sound(self):
+		self._useDelivery()
+		self._add("One", "Verzonden")
+		self._sounds()
+		row = self._add("Two", "Verzenden")
+		self.assertEqual(self._sounds(), 0)
+		row.CachedName = row.CachedName.replace("Verzenden", "Mislukt")
+		self.assertEqual(self._sounds(), 0)
+		self.rows.remove(row)
+		self.assertEqual(self._sounds(), 0)
+		self.assertIsNone(self.module._watchedMessages.sending)
+
+	def test_the_first_own_message_sounds_at_once(self):
+		self._useDelivery()
+		self._add("From Bob", "Ontvangen", seen="")
+		self._sounds()
+		self._add("One", "Verzenden")
+		self.assertEqual([self._sounds(), self._sounds()], [1, 0])
+
+	def test_messages_in_saved_messages_sound_and_are_not_read(self):
+		self._useDelivery()
+		chatCells = {"type": "Opgeslagen berichten", "name": "Ann"}
+		messageCells = self.module._rowCells
+		self.module._rowCells = lambda row: chatCells if row == "chat" else messageCells(row)
+		searches = []
+		self.module._chatRowsWith = lambda text: searches.append(text) or ["chat"]
+		for title, name, expected in (
+			("(3) Opgeslagen berichten \u2013 (12)", "Ann", (1, 0)),
+			# Another window, without the chat list.
+			("Opgeslagen berichten @ Ann", None, (1, 0)),
+			# A group, and a chat that is named like the type of another one.
+			("Friends", "Ann", (0, 1)),
+			("Opgeslagen", "Opgeslagen", (0, 1)),
+		):
+			with self.subTest(title=title):
+				if name is None:
+					self.module._chatRowsWith = lambda text: []
+				self.module._windowTitle = lambda title=title: title
+				self.module._watchedMessages = None
+				self.rows.clear()
+				self.read.clear()
+				self._add("One", "Ontvangen", seen="")
+				self._sounds()
+				self._add("Two", "Ontvangen", seen="")
+				self.assertEqual((self._sounds(), len(self.read)), expected)
+		self.assertEqual(searches, ["Opgeslagen berichten, "])
+
+	def test_the_chat_list_is_searched_by_the_title(self):
+		cells = [
+			_FakeUIA(automationId="type", name="Opgeslagen berichten"),
+			_FakeUIA(automationId="name", name="Ann"),
+		]
+		saved = _FakeUIA(role=_Role.LISTITEM, name="Opgeslagen berichten, Ann, One", children=cells)
+		other = _FakeUIA(role=_Role.LISTITEM, name="Bob, Hi")
+		chatList = _FakeUIA(role=_Role.LIST, children=[other, saved])
+		module = _loadTelegramModule()
+		module._findTelegramChatList = lambda root: chatList
+		self.assertEqual(module._chatRowsWith("Opgeslagen berichten, "), (saved,))
+
+	def test_reading_and_the_sound_are_separate_settings(self):
+		for setting, expected in (("readNewMessages", ([], 1)), ("playSentSound", (["Bob"], 0))):
+			with self.subTest(off=setting):
+				self._useDelivery()
+				self.rows.clear()
+				self.read.clear()
+				self.module._watchedMessages = None
+				self.module._SETTING_DEFAULTS.update(readNewMessages=True, playSentSound=True)
+				self.module._SETTING_DEFAULTS[setting] = False
+				self.module._spokenRowName = lambda message, name: "Bob"
+				self._add("One", "Verzonden")
+				self._sounds()
+				self._add("Two", "Verzonden")
+				self._add("From Bob", "Ontvangen", seen="")
+				sounds = self._sounds()
+				self.assertEqual((self.read, sounds), expected)
+
+	def test_the_sound_file_is_played(self):
+		played = []
+		sys.modules["nvwave"] = types.SimpleNamespace(playWaveFile=played.append)
+		self.addCleanup(sys.modules.pop, "nvwave")
+		self.module._playSentSound()
+		self.assertTrue(Path(played[0]).is_file())
+
 	def test_a_message_that_changes_is_not_new(self):
 		self._look("Bob\nOne", "Bob\nFile, Downloading")
 		self._look("Bob\nOne", "Bob\nFile, Ready")

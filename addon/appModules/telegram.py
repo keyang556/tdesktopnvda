@@ -139,6 +139,8 @@ SAY_MUTED_CHATS = "sayMutedChats"
 OMIT_LIST_NAMES = "omitListNames"
 # Whether messages that arrive in the open chat are read at once.
 READ_NEW_MESSAGES = "readNewMessages"
+# Whether a sound tells that a message in the open chat has been sent.
+PLAY_SENT_SOUND = "playSentSound"
 CONFIG_SPEC = {
 	# How a reply is read on focus. Left Arrow reads the original message in any case.
 	REPLY_READING: (
@@ -160,6 +162,7 @@ CONFIG_SPEC = {
 	SAY_MUTED_CHATS: "boolean(default=True)",
 	OMIT_LIST_NAMES: "boolean(default=False)",
 	READ_NEW_MESSAGES: "boolean(default=True)",
+	PLAY_SENT_SOUND: "boolean(default=True)",
 }
 # The defaults again, for when the global plug-in has not registered the settings.
 _SETTING_DEFAULTS: dict[str, Any] = {
@@ -173,6 +176,7 @@ _SETTING_DEFAULTS: dict[str, Any] = {
 	SAY_MUTED_CHATS: True,
 	OMIT_LIST_NAMES: False,
 	READ_NEW_MESSAGES: True,
+	PLAY_SENT_SOUND: True,
 }
 # Telegram gives each part of a message a cell of its own, and since 7.5.4 each
 # cell carries a fixed, untranslated AutomationId naming the part it holds.
@@ -654,6 +658,8 @@ _DOWNLOAD_SELECTED_COMMANDS = frozenset(
 # Telegram's own words for "Seen" and "Reply", as its messages showed them.
 _learnedSeenTexts: set[str] = set()
 _learnedReplyCommands: set[str] = set()
+# Its own name for the chat with oneself, "Saved Messages", as the chat list showed it.
+_learnedSavedMessagesTitles: set[str] = set()
 # The message list of the last chat where someone other than the chat itself was
 # found to write. Telegram makes a new list for every chat it opens, so the list
 # tells a group from a person of the same name, which the window title cannot.
@@ -677,6 +683,11 @@ _CHAT_SEARCHES = 3
 _MESSAGE_WATCH_MS = 1000
 _WATCHED_MESSAGES = 16
 _MAX_NEW_MESSAGES = 8
+_SENT_SOUND_PATH = os.path.join(
+	os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+	"sounds",
+	"sent.wav",
+)
 _MODIFIER_KEYS = (
 	winUser.VK_SHIFT,
 	winUser.VK_CONTROL,
@@ -2585,6 +2596,43 @@ def _chatTitle() -> str:
 	return re.sub(r"^\(\d+\) ", "", title.translate(_DIRECTION_MARKS).strip())
 
 
+def _chatRowsWith(text: str) -> tuple[Any, ...]:
+	"""Return the rows of the chat list in the foreground window with this text in their names."""
+	chatList = _findTelegramChatList(_foregroundObject())
+	if chatList is None:
+		return ()
+	condition = _uiaHandler().clientObject.CreatePropertyConditionEx(
+		UIAHandler.UIA_NamePropertyId,
+		text,
+		UIAHandler.PropertyConditionFlags_MatchSubstring,
+	)
+	return _findAllElements(chatList, UIAHandler.TreeScope_Children, [condition])
+
+
+def _isSavedMessagesOpen() -> bool:
+	"""Return whether the open chat is the one with oneself.
+
+	Telegram does not mark the messages there as one's own. It titles the window
+	"Saved Messages" in its own language, and the chat list gives the same words as
+	the type of that chat, whose name is that of the user.
+	"""
+	# What follows the name of the chat is described in ``_chatTitle``.
+	title = re.split(" \u2013| @ ", _chatTitle())[0]
+	if not title:
+		return False
+	if title in _learnedSavedMessagesTitles:
+		return True
+	try:
+		for row in _chatRowsWith(f"{title}, ") or _chatRowsWith(f"{title} "):
+			cells = _rowCells(_messageObject(row))
+			if cells.get(_TYPE_CELL_AUTOMATION_ID) == title != cells.get(_NAME_CELL_AUTOMATION_ID):
+				_learnedSavedMessagesTitles.add(title)
+				return True
+	except Exception:
+		log.debugWarning("Telegram's chat list could not be searched", exc_info=True)
+	return False
+
+
 def _titleNames(title: str, name: str) -> bool:
 	"""Return whether a window title is that of the chat with this name."""
 	name = name.translate(_DIRECTION_MARKS).strip()
@@ -2717,6 +2765,14 @@ def _spokenRowName(obj: object, name: str) -> str:
 	return _readTextBeforeMedia(cells, _readMessageOpening(obj, cells, _readReply(cells, name)))
 
 
+class _SendingMessages(NamedTuple):
+	"""The user's own messages that Telegram has not sent yet."""
+
+	rows: tuple[Any, ...]
+	# What Telegram says of a message that has been sent, in its own language.
+	sentText: str
+
+
 class _WatchedMessages(NamedTuple):
 	"""The end of the open chat, as it was when it was last looked at."""
 
@@ -2727,6 +2783,9 @@ class _WatchedMessages(NamedTuple):
 	# had no chat, or the chat no messages.
 	focus: Any = None
 	searches: int = 0
+	sending: _SendingMessages | None = None
+	# Whether this is the chat with oneself, once a message has made it matter.
+	isSavedMessages: bool | None = None
 
 
 _watchedMessages: _WatchedMessages | None = None
@@ -2829,8 +2888,64 @@ def _countNewMessages(
 	return added if added <= _MAX_NEW_MESSAGES else 0
 
 
+def _ownDeliveryText(row: Any) -> str | None:
+	"""Return what Telegram says of the delivery of a message of the user's own.
+
+	It is "" when Telegram does not say, and None for any other row or one that is gone.
+	"""
+	try:
+		cells = _rowCells(_messageObject(row))
+	except Exception:
+		return None
+	return cells.get(_DELIVERY_CELL_AUTOMATION_ID, "") if _SEEN_CELL_AUTOMATION_ID in cells else None
+
+
+def _playSentSound() -> None:
+	try:
+		import nvwave
+
+		nvwave.playWaveFile(_SENT_SOUND_PATH)
+	except Exception:
+		log.debugWarning("The sound for a sent message could not be played", exc_info=True)
+
+
+def _soundSentMessages(
+	sending: _SendingMessages | None,
+	added: list[Any],
+	earlier: list[Any],
+) -> _SendingMessages | None:
+	"""Play a sound if one of the user's own messages has been sent since the last look.
+
+	Takes the messages that were being sent, the user's own that are new, and the
+	rows before the new ones. Returns the messages that are still being sent.
+
+	Telegram has only words, in its own language, for "Sending", "Sent" and "Failed".
+	What it says of most earlier messages is taken for "Sent". Without any to compare
+	with, a new message counts as sent.
+	"""
+	if sending is None:
+		if not added:
+			return None
+		texts = [text for text in map(_ownDeliveryText, earlier) if text]
+		sending = _SendingMessages((), max(texts, key=texts.count) if texts else "")
+	isSent = False
+	waiting: list[Any] = []
+	for row in (*sending.rows, *added):
+		text = _ownDeliveryText(row)
+		if text and sending.sentText and text != sending.sentText:
+			waiting.append(row)
+		elif text is not None or row in added:
+			isSent = True
+	if isSent:
+		_playSentSound()
+	return sending._replace(rows=tuple(waiting)) if waiting else None
+
+
 def _readNewMessages() -> None:
-	"""Read the messages from others that have arrived in the open chat since the last look."""
+	"""Read the messages from others that have arrived in the open chat since the last look.
+
+	The user's own are told by a sound once they have been sent.
+	"""
 	global _watchedMessages
 	old = _watchedMessages
 	window = _foregroundObject()
@@ -2869,14 +2984,30 @@ def _readNewMessages() -> None:
 		# A chat that was empty for a while was not loading, so its first messages are new.
 		isNew = old.searches >= _CHAT_SEARCHES and len(keys) <= _MAX_NEW_MESSAGES
 		added = len(keys) if isNew else 0
+	own: list[Any] = []
+	isSavedMessages = old.isSavedMessages
 	for row, name in rows[len(rows) - added :]:
+		if not name:
+			continue
 		message = _messageObject(row)
-		if name and not _isOwnMessage(message, name):
+		isOwn = _isOwnMessage(message, name)
+		if not isOwn:
+			if isSavedMessages is None:
+				isSavedMessages = _isSavedMessagesOpen()
+			isOwn = isSavedMessages
+		if isOwn:
+			own.append(row)
+		elif _setting(READ_NEW_MESSAGES):
 			ui.message(_spokenRowName(message, name))
+	_watchedMessages = _watchedMessages._replace(isSavedMessages=isSavedMessages)
+	if _setting(PLAY_SENT_SOUND):
+		earlier = [row for row, _name in rows[: len(rows) - added]]
+		sending = _soundSentMessages(old.sending, own, earlier)
+		_watchedMessages = _watchedMessages._replace(sending=sending)
 
 
 def watchMessages(isTelegramInForeground: Callable[[], bool]) -> None:
-	"""Read new messages in the open chat from now on, while Telegram is in the foreground.
+	"""Tell of new messages in the open chat from now on, while Telegram is in the foreground.
 
 	Telegram sends no event when a message arrives, so the end of the chat is
 	looked at regularly. Behind another window Telegram shows notifications.
@@ -2889,7 +3020,8 @@ def watchMessages(isTelegramInForeground: Callable[[], bool]) -> None:
 		if _messageWatch is not watch:
 			return
 		try:
-			if _setting(READ_NEW_MESSAGES) and isTelegramInForeground():
+			isWanted = _setting(READ_NEW_MESSAGES) or _setting(PLAY_SENT_SOUND)
+			if isWanted and isTelegramInForeground():
 				_readNewMessages()
 			else:
 				_watchedMessages = None
@@ -3248,6 +3380,7 @@ if not _hasUIA:
 	from ._telegramAtSpi import (  # noqa: F811 # pyright: ignore[reportPrivateUsage]
 		_automationId,
 		_cellTexts,
+		_chatRowsWith,
 		_currentName,
 		_elementLeft,
 		_elementName,

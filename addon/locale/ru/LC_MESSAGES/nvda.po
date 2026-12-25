@@ -207,6 +207,9 @@ msgstr "Не произносить тип чата"
 msgid "Announce muted chats in the chat list"
 msgstr "Сообщать в списке чатов о чатах без звука"
 
+msgid "Play a sound when a message is sent"
+msgstr "Воспроизводить звук после отправки сообщения"
+
 msgid "Omit the names of the chat list and message list when entering them"
 msgstr "Не произносить названия списка чатов и списка сообщений при переходе в них"
 
