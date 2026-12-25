@@ -2626,7 +2626,7 @@ def _namesOfChatsOfType(chatType: str) -> set[str]:
 			cells = _rowCells(_messageObject(row))
 			if cells.get(_TYPE_CELL_AUTOMATION_ID) == chatType:
 				names.add(cells.get(_NAME_CELL_AUTOMATION_ID, ""))
-	return names - {"", chatType}
+	return names - {""}
 
 
 def _isSavedMessagesOpen(rows: Iterable[tuple[Any, str]]) -> bool | None:
@@ -2635,23 +2635,27 @@ def _isSavedMessagesOpen(rows: Iterable[tuple[Any, str]]) -> bool | None:
 	Telegram does not mark the messages there as one's own. It titles the window
 	"Saved Messages" in its own language, and the chat list gives the same words as
 	the type of that chat, whose name is that of the user. A group can be named
-	"Group" like the type of the others, so a message from the user by name is
-	needed too: in any other chat, Telegram calls the user "Me". Returns None while
-	there is no such message.
+	"Group" like the type of the others, but the list then has a chat of that name.
+	A message from the user by name is needed too: in any other chat, Telegram calls
+	the user "Me" and gives the message a read state. Returns None while there is no
+	such message.
 	"""
 	# What follows the name of the chat is described in ``_chatTitle``.
 	title = re.split(" \u2013| @ ", _chatTitle())[0]
 	if not title:
 		return False
 	try:
-		senders = {_rowCells(_messageObject(row)).get(_SENDER_CELL_AUTOMATION_ID, "") for row, _name in rows}
+		messages = [_rowCells(_messageObject(row)) for row, _name in rows]
+		if any(_SEEN_CELL_AUTOMATION_ID in cells for cells in messages):
+			return False
+		senders = {cells.get(_SENDER_CELL_AUTOMATION_ID, "") for cells in messages}
 		if senders & _learnedSavedMessages.get(title, set()):
 			return True
 		names = _namesOfChatsOfType(title)
 	except Exception:
 		log.debugWarning("Telegram's chat list could not be searched", exc_info=True)
 		return False
-	if not names:
+	if not names or title in names:
 		return False
 	found = senders & names
 	if not found:
