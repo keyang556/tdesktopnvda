@@ -2891,10 +2891,22 @@ class NewMessageTests(unittest.TestCase):
 			# A group named like the type of the others.
 			("Groep", [mine], "Bob", False),
 			("Groep", [mine], "Groep", False),
+			# Its member is named like another group.
+			("Groep", [[*mine, {"type": "Groep", "name": "Groep"}]], "Friends", False),
 		):
 			with self.subTest(title=title, sender=sender):
 				self.module._telegramWindows = lambda windows=windows: windows
 				self._checkSaved(title, sender, isSaved)
+		# The user's own messages have a read state in any other chat.
+		self.module._watchedMessages = None
+		self.module._telegramWindows = lambda: [mine]
+		self.module._windowTitle = lambda: "Groep"
+		self.rows.clear()
+		self.read.clear()
+		self._add("One", "Verzonden")
+		self._sounds()
+		self.rows.append(self.Row("\nFriends\nTwo\nOntvangen"))
+		self.assertEqual((self._sounds(), len(self.read)), (0, 1))
 		# The chat has a window of its own and has not been found before.
 		self.module._learnedSavedMessages.clear()
 		self.module._telegramWindows = lambda: [None, mine]
@@ -2923,7 +2935,7 @@ class NewMessageTests(unittest.TestCase):
 		module.UIA = lambda UIAElement: UIAElement
 		for row in rows:
 			row.buildUpdatedCache = lambda request, row=row: row
-		self.assertEqual(module._namesOfChatsOfType("Groep"), {"Friends"})
+		self.assertEqual(module._namesOfChatsOfType("Groep"), {"Groep", "Friends"})
 
 	def test_reading_and_the_sound_are_separate_settings(self):
 		for setting, expected in (("readNewMessages", ([], 1)), ("playSentSound", (["Bob"], 0))):
