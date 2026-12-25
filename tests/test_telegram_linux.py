@@ -488,6 +488,7 @@ class TelegramLinuxTests(unittest.TestCase):
 
 	def test_sounds_a_message_once_it_is_sent(self):
 		self.module._playSentSound = lambda: self.messages.append("sound")
+		self.module._learnedSentTexts.add("Sent")
 		self._watch("Bob\nOne")
 		for text, delivery in (("Two", "Sent"), ("Three", "Sending")):
 			row = self._messages(f"Not seen\nMe\n{text}\n{delivery} at 10:00")[0]
@@ -514,7 +515,9 @@ class TelegramLinuxTests(unittest.TestCase):
 			_Node("table cell", "Ann", identifier="name"),
 		)
 		self._watch("Ann\nOne\nReceived at 10:00")
-		self.main.messageList.children += self._messages("Ann\nTwo\nReceived at 10:01")
+		row = self._messages("Ann\nTwo\nReceived at 10:01")[0]
+		row.children = [_Node("table cell", "Ann", identifier="sender")]
+		self.main.messageList.children += [row]
 		self._look()
 		self.assertEqual(self.messages, ["sound"])
 
