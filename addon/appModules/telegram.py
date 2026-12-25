@@ -151,7 +151,7 @@ CONFIG_SPEC = {
 	),
 	SAY_YOU: "boolean(default=True)",
 	OMIT_SEEN: "boolean(default=True)",
-	TEXT_BEFORE_MEDIA: "boolean(default=True)",
+	TEXT_BEFORE_MEDIA: "boolean(default=False)",
 	OMIT_CHAT_STATUS: "boolean(default=False)",
 	CHAT_TYPE_POSITION: (
 		f'option("{CHAT_TYPE_BEFORE_NAME}", "{CHAT_TYPE_AFTER_NAME}", "{CHAT_TYPE_NOT_SAID}",'
@@ -167,7 +167,7 @@ _SETTING_DEFAULTS: dict[str, Any] = {
 	SENDER_NAMES: SENDER_NAMES_ALL,
 	SAY_YOU: True,
 	OMIT_SEEN: True,
-	TEXT_BEFORE_MEDIA: True,
+	TEXT_BEFORE_MEDIA: False,
 	OMIT_CHAT_STATUS: False,
 	CHAT_TYPE_POSITION: CHAT_TYPE_BEFORE_NAME,
 	SAY_MUTED_CHATS: True,
