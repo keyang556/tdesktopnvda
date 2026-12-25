@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: telegramDesktop 0.1.6-beta1\n"
+"Project-Id-Version: telegramDesktop 0.1.6-beta2\n"
 "Report-Msgid-Bugs-To: nvda-translations@groups.io\n"
 "POT-Creation-Date: 2026-12-23 00:00+0800\n"
 "PO-Revision-Date: 2026-12-23 00:00+0800\n"
@@ -24,8 +24,8 @@ msgstr ""
 "\n"
 "Добавляет Alt+1 для перемещения фокуса в список чатов, Alt+M для открытия главного меню Telegram, а также Alt+Y, Alt+N, Alt+A и Alt+V для ответа на звонок, его завершения, включения микрофона и включения камеры. Дополнение использует стабильные сведения о классах UIA Telegram и сохраняет исходные доступные имена Telegram."
 
-msgid "Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, which can be turned off in the settings. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space. This is a beta version for testing."
-msgstr "Добавлены Ctrl+S для сохранения файлов и фотографий из сообщения и пробел для скачивания файла или его показа в папке. Новые сообщения в открытом чате читаются по мере поступления; это можно отключить в настройках. Добавлена поддержка Linux с Linda, портом NVDA; там пробел только показывает файлы, но не скачивает их. Это бета-версия для тестирования."
+msgid "Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, which can be turned off in the settings. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space. A sound tells when your message in the open chat has been sent, which can be turned off in the settings. The media details of a message are now read before its text by default. This is a beta version for testing."
+msgstr "Добавлены Ctrl+S для сохранения файлов и фотографий из сообщения и пробел для скачивания файла или его показа в папке. Новые сообщения в открытом чате читаются по мере поступления; это можно отключить в настройках. Добавлена поддержка Linux с Linda, портом NVDA; там пробел только показывает файлы, но не скачивает их. После отправки вашего сообщения в открытом чате воспроизводится звук; это можно отключить в настройках. Сведения о медиа теперь по умолчанию читаются перед текстом сообщения. Это бета-версия для тестирования."
 
 msgid "Move focus to chat list"
 msgstr "Переместить фокус в список чатов"

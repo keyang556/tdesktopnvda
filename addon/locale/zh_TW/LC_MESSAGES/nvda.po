@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: telegramDesktop 0.1.6-beta1\n"
+"Project-Id-Version: telegramDesktop 0.1.6-beta2\n"
 "Report-Msgid-Bugs-To: nvda-translations@groups.io\n"
 "POT-Creation-Date: 2026-12-23 00:00+0800\n"
 "PO-Revision-Date: 2026-12-23 00:00+0800\n"
@@ -24,8 +24,8 @@ msgstr ""
 "\n"
 "新增 Alt+1 將焦點移至聊天室清單、Alt+M 開啟 Telegram 主選單，以及 Alt+Y、Alt+N、Alt+A 與 Alt+V 用來接聽通話、掛斷、開關麥克風與開關攝影機。附加元件使用 Telegram 穩定的 UIA 類別資訊，並保留 Telegram 原有的無障礙名稱。"
 
-msgid "Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, which can be turned off in the settings. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space. This is a beta version for testing."
-msgstr "新增 Ctrl+S 儲存訊息中的檔案與照片，以及空白鍵下載檔案或在資料夾中顯示檔案。開啟中的聊天室收到新訊息時會自動朗讀，可在設定中關閉。新增支援 Linux 上的 Linda（NVDA 的移植版本），在該平台空白鍵只能顯示檔案，不能下載。這是供測試用的 beta 版本。"
+msgid "Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, which can be turned off in the settings. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space. A sound tells when your message in the open chat has been sent, which can be turned off in the settings. The media details of a message are now read before its text by default. This is a beta version for testing."
+msgstr "新增 Ctrl+S 儲存訊息中的檔案與照片，以及空白鍵下載檔案或在資料夾中顯示檔案。開啟中的聊天室收到新訊息時會自動朗讀，可在設定中關閉。新增支援 Linux 上的 Linda（NVDA 的移植版本），在該平台空白鍵只能顯示檔案，不能下載。自己的訊息在開啟中的聊天室送出後會播放音效，可在設定中關閉。現在預設先讀媒體資訊，再讀訊息文字。這是供測試用的 beta 版本。"
 
 msgid "Move focus to chat list"
 msgstr "將焦點移至聊天室清單"
