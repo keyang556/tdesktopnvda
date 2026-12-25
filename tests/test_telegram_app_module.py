@@ -2797,6 +2797,7 @@ class NewMessageTests(unittest.TestCase):
 			return {**found, "seen": seen} if seen else found
 
 		self.module._rowCells = cells
+		self.module._learnedSentTexts.add("Verzonden")
 
 	def _add(self, text, delivery, seen="Ongezien"):
 		# "Ongezien" is in no table, so nothing here depends on Telegram's language.
@@ -2829,7 +2830,7 @@ class NewMessageTests(unittest.TestCase):
 		for row in (first, second):
 			row.CachedName = row.CachedName.replace("Verzenden", "Verzonden")
 			self.assertEqual([self._sounds(), self._sounds()], [1, 0])
-		self.assertIsNone(self.module._watchedMessages.sending)
+		self.assertEqual(self.module._watchedMessages.sending, ())
 
 	def test_a_message_that_fails_or_is_deleted_has_no_sound(self):
 		self._useDelivery()
@@ -2841,54 +2842,88 @@ class NewMessageTests(unittest.TestCase):
 		self.assertEqual(self._sounds(), 0)
 		self.rows.remove(row)
 		self.assertEqual(self._sounds(), 0)
-		self.assertIsNone(self.module._watchedMessages.sending)
+		self.assertEqual(self.module._watchedMessages.sending, ())
 
-	def test_the_first_own_message_sounds_at_once(self):
+	def test_sent_is_learned_from_a_message_that_was_read(self):
+		module = _loadTelegramModule()
+		for seen, delivery in (("Ongezien", "Verzenden"), ("Gezien", "Verzonden")):
+			cells = [
+				_FakeUIA(automationId="seen", name=seen, description="Gezien"),
+				_FakeUIA(automationId="delivery", name=delivery),
+			]
+			module._rowCells(_FakeUIA(role=_Role.LISTITEM, children=cells))
+		self.assertEqual(module._learnedSentTexts, {"Verzonden"})
+
+	def test_earlier_messages_that_wait_or_failed_are_not_taken_for_sent(self):
 		self._useDelivery()
+		for number in range(3):
+			self._add(f"Old {number}", "Verzenden")
+		self._sounds()
+		row = self._add("New", "Verzenden")
+		self.assertEqual(self._sounds(), 0)
+		row.CachedName = row.CachedName.replace("Verzenden", "Verzonden")
+		self.assertEqual(self._sounds(), 1)
+
+	def test_a_message_sounds_at_once_until_sent_is_known(self):
+		self._useDelivery()
+		self.module._learnedSentTexts.clear()
 		self._add("From Bob", "Ontvangen", seen="")
 		self._sounds()
 		self._add("One", "Verzenden")
 		self.assertEqual([self._sounds(), self._sounds()], [1, 0])
 
 	def test_messages_in_saved_messages_sound_and_are_not_read(self):
+		saved = "Opgeslagen berichten"
 		self._useDelivery()
-		chatCells = {"type": "Opgeslagen berichten", "name": "Ann"}
 		messageCells = self.module._rowCells
-		self.module._rowCells = lambda row: chatCells if row == "chat" else messageCells(row)
-		searches = []
-		self.module._chatRowsWith = lambda text: searches.append(text) or ["chat"]
-		for title, name, expected in (
-			("(3) Opgeslagen berichten \u2013 (12)", "Ann", (1, 0)),
-			# Another window, without the chat list.
-			("Opgeslagen berichten @ Ann", None, (1, 0)),
-			# A group, and a chat that is named like the type of another one.
-			("Friends", "Ann", (0, 1)),
-			("Opgeslagen", "Opgeslagen", (0, 1)),
+		self.module._rowCells = lambda row: row if isinstance(row, dict) else messageCells(row)
+		self.module._findTelegramChatList = lambda window: window
+		self.module._chatRowsWith = lambda chatList, text: chatList
+		mine = [{"type": saved, "name": "Ann"}, {"type": "Groep", "name": "Friends"}]
+		# The title of the window, the chat list of each window, the sender, and whether it sounds.
+		for title, windows, sender, isSaved in (
+			(f"(3) {saved} \u2013 (12)", [mine], "Ann", True),
+			# Remembered in a window of its own, with the main window closed.
+			(f"{saved} @ Ann", [None], "Ann", True),
+			# A group with that name.
+			(saved, [mine], "Bob", False),
+			("Friends", [mine], "Ann", False),
+			# A group named like the type of the others.
+			("Groep", [mine], "Bob", False),
+			("Groep", [mine], "Groep", False),
 		):
-			with self.subTest(title=title):
-				if name is None:
-					self.module._chatRowsWith = lambda text: []
-				self.module._windowTitle = lambda title=title: title
-				self.module._watchedMessages = None
-				self.rows.clear()
-				self.read.clear()
-				self._add("One", "Ontvangen", seen="")
-				self._sounds()
-				self._add("Two", "Ontvangen", seen="")
-				self.assertEqual((self._sounds(), len(self.read)), expected)
-		self.assertEqual(searches, ["Opgeslagen berichten, "])
+			with self.subTest(title=title, sender=sender):
+				self.module._telegramWindows = lambda windows=windows: windows
+				self._checkSaved(title, sender, isSaved)
+		# The chat has a window of its own and has not been found before.
+		self.module._learnedSavedMessages.clear()
+		self.module._telegramWindows = lambda: [None, mine]
+		self._checkSaved(saved, "Ann", True)
 
-	def test_the_chat_list_is_searched_by_the_title(self):
-		cells = [
-			_FakeUIA(automationId="type", name="Opgeslagen berichten"),
-			_FakeUIA(automationId="name", name="Ann"),
-		]
-		saved = _FakeUIA(role=_Role.LISTITEM, name="Opgeslagen berichten, Ann, One", children=cells)
-		other = _FakeUIA(role=_Role.LISTITEM, name="Bob, Hi")
-		chatList = _FakeUIA(role=_Role.LIST, children=[other, saved])
+	def _checkSaved(self, title, sender, isSaved):
+		self.module._windowTitle = lambda: title
+		self.module._watchedMessages = None
+		self.rows.clear()
+		self.read.clear()
+		for text in ("One", "Two"):
+			self.rows.append(self.Row(f"\n{sender}\n{text}\nOntvangen"))
+			sounds = self._sounds()
+		self.assertEqual((sounds, len(self.read)), (1, 0) if isSaved else (0, 1))
+
+	def test_the_chat_list_is_searched_by_the_type(self):
+		def chat(chatType, name):
+			cells = [_FakeUIA(automationId="type", name=chatType), _FakeUIA(automationId="name", name=name)]
+			return _FakeUIA(role=_Role.LISTITEM, name=f"{chatType}, {name}, Hi", children=cells)
+
 		module = _loadTelegramModule()
-		module._findTelegramChatList = lambda root: chatList
-		self.assertEqual(module._chatRowsWith("Opgeslagen berichten, "), (saved,))
+		rows = [chat("Groep", "Groep"), chat("Groep", "Friends"), chat("Kanaal", "Groep, news")]
+		module._telegramWindows = lambda: ("own window", "main window")
+		chatList = _FakeUIA(role=_Role.LIST, children=rows)
+		module._findTelegramChatList = lambda window: chatList if window == "main window" else None
+		module.UIA = lambda UIAElement: UIAElement
+		for row in rows:
+			row.buildUpdatedCache = lambda request, row=row: row
+		self.assertEqual(module._namesOfChatsOfType("Groep"), {"Friends"})
 
 	def test_reading_and_the_sound_are_separate_settings(self):
 		for setting, expected in (("readNewMessages", ([], 1)), ("playSentSound", (["Bob"], 0))):

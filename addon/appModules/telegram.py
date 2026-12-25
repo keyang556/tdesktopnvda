@@ -658,8 +658,11 @@ _DOWNLOAD_SELECTED_COMMANDS = frozenset(
 # Telegram's own words for "Seen" and "Reply", as its messages showed them.
 _learnedSeenTexts: set[str] = set()
 _learnedReplyCommands: set[str] = set()
-# Its own name for the chat with oneself, "Saved Messages", as the chat list showed it.
-_learnedSavedMessagesTitles: set[str] = set()
+# What it says of the delivery of a message that has been sent, as messages that have
+# been read showed it.
+_learnedSentTexts: set[str] = set()
+# Its own name for the chat with oneself, "Saved Messages", and the senders found there.
+_learnedSavedMessages: dict[str, set[str]] = {}
 # The message list of the last chat where someone other than the chat itself was
 # found to write. Telegram makes a new list for every chat it opens, so the list
 # tells a group from a person of the same name, which the window title cannot.
@@ -2496,7 +2499,12 @@ def _rowCells(obj: object) -> dict[str, str]:
 					_learnTelegramWords(identifier, text, label)
 	except Exception:
 		log.debugWarning("Telegram row cells could not be read", exc_info=True)
-	return cells or _cellsFromLabels(_providerName(obj), labels)
+	cells = cells or _cellsFromLabels(_providerName(obj), labels)
+	delivery = cells.get(_DELIVERY_CELL_AUTOMATION_ID)
+	if delivery and _isSeenText(cells.get(_SEEN_CELL_AUTOMATION_ID, "")):
+		# Telegram calls no message of the user's own "Seen" before it has been sent.
+		_learnedSentTexts.add(delivery)
+	return cells
 
 
 def _cellsFromLabels(name: str, labels: list[str]) -> dict[str, str]:
@@ -2596,11 +2604,8 @@ def _chatTitle() -> str:
 	return re.sub(r"^\(\d+\) ", "", title.translate(_DIRECTION_MARKS).strip())
 
 
-def _chatRowsWith(text: str) -> tuple[Any, ...]:
-	"""Return the rows of the chat list in the foreground window with this text in their names."""
-	chatList = _findTelegramChatList(_foregroundObject())
-	if chatList is None:
-		return ()
+def _chatRowsWith(chatList: Any, text: str) -> tuple[Any, ...]:
+	"""Return the rows of a chat list with this text in their names."""
 	condition = _uiaHandler().clientObject.CreatePropertyConditionEx(
 		UIAHandler.UIA_NamePropertyId,
 		text,
@@ -2609,28 +2614,50 @@ def _chatRowsWith(text: str) -> tuple[Any, ...]:
 	return _findAllElements(chatList, UIAHandler.TreeScope_Children, [condition])
 
 
-def _isSavedMessagesOpen() -> bool:
-	"""Return whether the open chat is the one with oneself.
+def _namesOfChatsOfType(chatType: str) -> set[str]:
+	"""Return the names of the chats that the chat list says are of this type.
+
+	A chat can have a window of its own, so the list of any Telegram window will do.
+	"""
+	names: set[str] = set()
+	for window in _telegramWindows():
+		chatList = _findTelegramChatList(window)
+		for row in _chatRowsWith(chatList, chatType) if chatList is not None else ():
+			cells = _rowCells(_messageObject(row))
+			if cells.get(_TYPE_CELL_AUTOMATION_ID) == chatType:
+				names.add(cells.get(_NAME_CELL_AUTOMATION_ID, ""))
+	return names - {"", chatType}
+
+
+def _isSavedMessagesOpen(rows: Iterable[tuple[Any, str]]) -> bool | None:
+	"""Return whether the open chat, which ends with these rows, is the one with oneself.
 
 	Telegram does not mark the messages there as one's own. It titles the window
 	"Saved Messages" in its own language, and the chat list gives the same words as
-	the type of that chat, whose name is that of the user.
+	the type of that chat, whose name is that of the user. A group can be named
+	"Group" like the type of the others, so a message from the user by name is
+	needed too: in any other chat, Telegram calls the user "Me". Returns None while
+	there is no such message.
 	"""
 	# What follows the name of the chat is described in ``_chatTitle``.
 	title = re.split(" \u2013| @ ", _chatTitle())[0]
 	if not title:
 		return False
-	if title in _learnedSavedMessagesTitles:
-		return True
 	try:
-		for row in _chatRowsWith(f"{title}, ") or _chatRowsWith(f"{title} "):
-			cells = _rowCells(_messageObject(row))
-			if cells.get(_TYPE_CELL_AUTOMATION_ID) == title != cells.get(_NAME_CELL_AUTOMATION_ID):
-				_learnedSavedMessagesTitles.add(title)
-				return True
+		senders = {_rowCells(_messageObject(row)).get(_SENDER_CELL_AUTOMATION_ID, "") for row, _name in rows}
+		if senders & _learnedSavedMessages.get(title, set()):
+			return True
+		names = _namesOfChatsOfType(title)
 	except Exception:
 		log.debugWarning("Telegram's chat list could not be searched", exc_info=True)
-	return False
+		return False
+	if not names:
+		return False
+	found = senders & names
+	if not found:
+		return None
+	_learnedSavedMessages.setdefault(title, set()).update(found)
+	return True
 
 
 def _titleNames(title: str, name: str) -> bool:
@@ -2765,14 +2792,6 @@ def _spokenRowName(obj: object, name: str) -> str:
 	return _readTextBeforeMedia(cells, _readMessageOpening(obj, cells, _readReply(cells, name)))
 
 
-class _SendingMessages(NamedTuple):
-	"""The user's own messages that Telegram has not sent yet."""
-
-	rows: tuple[Any, ...]
-	# What Telegram says of a message that has been sent, in its own language.
-	sentText: str
-
-
 class _WatchedMessages(NamedTuple):
 	"""The end of the open chat, as it was when it was last looked at."""
 
@@ -2783,7 +2802,8 @@ class _WatchedMessages(NamedTuple):
 	# had no chat, or the chat no messages.
 	focus: Any = None
 	searches: int = 0
-	sending: _SendingMessages | None = None
+	# The user's own messages that Telegram has not sent yet.
+	sending: tuple[Any, ...] = ()
 	# Whether this is the chat with oneself, once a message has made it matter.
 	isSavedMessages: bool | None = None
 
@@ -2909,36 +2929,28 @@ def _playSentSound() -> None:
 		log.debugWarning("The sound for a sent message could not be played", exc_info=True)
 
 
-def _soundSentMessages(
-	sending: _SendingMessages | None,
-	added: list[Any],
-	earlier: list[Any],
-) -> _SendingMessages | None:
+def _soundSentMessages(sending: tuple[Any, ...], added: list[Any], earlier: list[Any]) -> tuple[Any, ...]:
 	"""Play a sound if one of the user's own messages has been sent since the last look.
 
 	Takes the messages that were being sent, the user's own that are new, and the
 	rows before the new ones. Returns the messages that are still being sent.
 
 	Telegram has only words, in its own language, for "Sending", "Sent" and "Failed".
-	What it says of most earlier messages is taken for "Sent". Without any to compare
-	with, a new message counts as sent.
+	"Sent" is learned from messages that have been read. Until there has been one,
+	a new message counts as sent.
 	"""
-	if sending is None:
-		if not added:
-			return None
-		texts = [text for text in map(_ownDeliveryText, earlier) if text]
-		sending = _SendingMessages((), max(texts, key=texts.count) if texts else "")
-	isSent = False
-	waiting: list[Any] = []
-	for row in (*sending.rows, *added):
-		text = _ownDeliveryText(row)
-		if text and sending.sentText and text != sending.sentText:
-			waiting.append(row)
-		elif text is not None or row in added:
-			isSent = True
-	if isSent:
+	texts = [(row, _ownDeliveryText(row)) for row in sending]
+	# One that is gone has not been sent.
+	texts = [(row, text) for row, text in texts if text is not None]
+	texts += [(row, _ownDeliveryText(row) or "") for row in added]
+	if any(text and text not in _learnedSentTexts for _row, text in texts[len(texts) - len(added) :]):
+		# Reading the earlier messages learns the word from those that have been read.
+		for row in earlier:
+			_ownDeliveryText(row)
+	waiting = tuple(row for row, text in texts if text and _learnedSentTexts and text not in _learnedSentTexts)
+	if len(waiting) < len(texts):
 		_playSentSound()
-	return sending._replace(rows=tuple(waiting)) if waiting else None
+	return waiting
 
 
 def _readNewMessages() -> None:
@@ -2993,8 +3005,8 @@ def _readNewMessages() -> None:
 		isOwn = _isOwnMessage(message, name)
 		if not isOwn:
 			if isSavedMessages is None:
-				isSavedMessages = _isSavedMessagesOpen()
-			isOwn = isSavedMessages
+				isSavedMessages = _isSavedMessagesOpen(rows)
+			isOwn = bool(isSavedMessages)
 		if isOwn:
 			own.append(row)
 		elif _setting(READ_NEW_MESSAGES):
