@@ -486,6 +486,41 @@ class TelegramLinuxTests(unittest.TestCase):
 		self._look()
 		self.assertEqual(self.messages, [])
 
+	def test_sounds_a_message_once_it_is_sent(self):
+		self.module._playSentSound = lambda: self.messages.append("sound")
+		self.module._learnedSentTexts.add("Sent")
+		self._watch("Bob\nOne")
+		for text, delivery in (("Two", "Sent"), ("Three", "Sending")):
+			row = self._messages(f"Not seen\nMe\n{text}\n{delivery} at 10:00")[0]
+			row.children = [
+				_Node("table cell", "Not seen", identifier="seen"),
+				_Node("table cell", text, identifier="message"),
+				_Node("table cell", delivery, identifier="delivery"),
+			]
+			self.main.messageList.children += [row]
+			self._look()
+			self.assertEqual(self.messages, ["sound"])
+		row.children[2].name = row.children[2].atspiName = "Sent"
+		self._look()
+		self._look()
+		self.assertEqual(self.messages, ["sound", "sound"])
+
+	def test_sounds_a_message_in_saved_messages(self):
+		self.module._playSentSound = lambda: self.messages.append("sound")
+		self.main.window.name = "Opgeslagen berichten \u2013 (12)"
+		self.main.chats.children[1] = _Node(
+			"list item",
+			"Opgeslagen berichten, Ann, One",
+			_Node("table cell", "Opgeslagen berichten", identifier="type"),
+			_Node("table cell", "Ann", identifier="name"),
+		)
+		self._watch("Ann\nOne\nReceived at 10:00")
+		row = self._messages("Ann\nTwo\nReceived at 10:01")[0]
+		row.children = [_Node("table cell", "Ann", identifier="sender")]
+		self.main.messageList.children += [row]
+		self._look()
+		self.assertEqual(self.messages, ["sound"])
+
 	def test_stops_looking_for_new_messages(self):
 		self._watch("Bob\nOne")
 		self.module.stopWatchingMessages()

@@ -18,6 +18,7 @@ Telegram Desktop Accessibility is an add-on for Telegram Desktop, for NVDA on Wi
 * `Left Arrow` on a reply reads who wrote the original message and all of its text, as in UnigramPlus: "Bob: Meet at 10:30?". It does so whichever way replies are read.
 * `Enter` on a message replies to it, and `Backspace` edits it. While messages are selected, `Backspace` still deletes them, as in Telegram.
 * New messages in the open chat are read as they arrive, while Telegram is in the foreground. Your own are not. It can be turned off in the add-on's settings.
+* A sound tells you that your message in the open chat has been sent, while Telegram is in the foreground. For a large file it plays when the upload is done. In Saved Messages, where Telegram does not tell when a message is sent, it plays as soon as the message appears, and the message is not read. It can be turned off in the add-on's settings.
 * `Ctrl+S` on a message saves its file, photo, video or recording, and all of them when the message has several. `Space` on a file downloads it, or shows it in its folder once it is downloaded. Both use Telegram's own menu, and the mouse is not moved. On any other message, while other messages are selected, and everywhere else, both keys reach Telegram unchanged: `Space` still plays and pauses a voice message, music or a round video, and `Ctrl+S` in the message composer is still Telegram's own.
 * `Alt+S` switches the playback speed of a voice message and reports the new speed, and `Alt+E` closes the audio player. Focus stays where it is.
 * The reading adjustments of UnigramPlus for messages and the chat list are available, each with its own setting. Those that leave something out of the chat list are off by default.
@@ -54,6 +55,7 @@ The same category has these settings:
 | **Omit "Received" and "Seen" from the chat list** | Off | Leaves out these two states of the last message. "Not seen", "Sending" and "Failed" are still read. |
 | **Speak the type of chat in the chat list** | Before chat name | Reads "Group", "Channel" or "Bot" before or after the chat's name, or not at all. |
 | **Announce muted chats in the chat list** | On | Turn it off to leave out "Muted". |
+| **Play a sound when a message is sent** | On | Plays a sound once your own message in the open chat has been sent. |
 | **Omit the names of the chat list and message list when entering them** | Off | Goes straight to the focused chat or message when focus moves into either list. |
 
 If `Alt+1` cannot find a chat list or the list is empty, NVDA reports that condition. If `Alt+M` is unavailable on the current Telegram screen, NVDA reports that the main menu is not available. The call commands report that there is no incoming call, or that you are not in a call, when the matching control is not on screen. A call runs in a window of its own, so the call commands also work while the main Telegram window is in front.

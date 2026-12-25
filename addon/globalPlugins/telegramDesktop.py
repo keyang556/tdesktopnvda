@@ -233,6 +233,8 @@ class TelegramSettingsPanel(SettingsPanel):
 		self._addCheckBox(
 			helper, module.READ_NEW_MESSAGES, _("Read new messages in the open chat as they arrive")
 		)
+		# Translators: A setting to play a sound once a message of the user's own in the open chat has been sent.
+		self._addCheckBox(helper, module.PLAY_SENT_SOUND, _("Play a sound when a message is sent"))
 		self._addCheckBox(
 			helper,
 			module.OMIT_LIST_NAMES,
