@@ -50,7 +50,7 @@ The same category has these settings:
 | **Say the sender's name in** | In all messages | Chooses whether your own messages, received messages, both or neither say their sender. Members of a group are always named. |
 | **Say "You" instead of "Me" for your own messages** | On | Replaces Telegram's word for you as the sender. |
 | **Omit "Seen" from messages** | On | Leaves out "Seen" on your own messages. "Not seen" is still read, first. |
-| **Read the text of a message before its media details** | On | Reads the caption of a photo, video or file before its type, name and size. |
+| **Read the text of a message before its media details** | Off | Reads the caption of a photo, video or file before its type, name and size. |
 | **Omit "Received" and "Seen" from the chat list** | Off | Leaves out these two states of the last message. "Not seen", "Sending" and "Failed" are still read. |
 | **Speak the type of chat in the chat list** | Before chat name | Reads "Group", "Channel" or "Bot" before or after the chat's name, or not at all. |
 | **Announce muted chats in the chat list** | On | Turn it off to leave out "Muted". |

@@ -1986,17 +1986,18 @@ class TelegramMessageReadingTests(_ReadingTestCase):
 			],
 		)
 
-	def test_a_caption_is_read_before_its_media(self):
+	def test_a_caption_is_read_before_its_media_only_when_asked(self):
+		row = self._video()
+		name = row.name
+		self.assertEqual(self._spokenName(row), name)
+		self._set(textBeforeMedia=True)
 		self.assertEqual(
 			self._spokenName(self._video()),
 			"Alice\nLook\nat this\nVideo, Not downloaded, clip.mp4, 01:00, 12.4 MB\nReceived at 2:55 PM",
 		)
-		self._set(textBeforeMedia=False)
-		row = self._video()
-		name = row.name
-		self.assertEqual(self._spokenName(row), name)
 
 	def test_a_hidden_photo_is_read_after_its_caption(self):
+		self._set(textBeforeMedia=True)
 		row = _describedMessageRow(
 			"Alice\nPhoto, Hidden media, 1280x720\nLook\nReceived at 2:55 PM",
 			[
