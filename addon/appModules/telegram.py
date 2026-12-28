@@ -91,7 +91,8 @@ _MAX_SUGGESTION_TEXT_DEPTH = 4
 # its AutomationId but no class name, so the list is recognised by its class in
 # Telegram's RTTI-based AutomationId chain, which no display language changes.
 _CLASSIC_MESSAGE_LIST_CLASS_NAME = "HistoryInner"
-_MESSAGE_LIST_CLASS_NAMES = ("HistoryView::ListWidget", _CLASSIC_MESSAGE_LIST_CLASS_NAME)
+_NEW_MESSAGE_LIST_CLASS_NAME = "HistoryView::ListWidget"
+_MESSAGE_LIST_CLASS_NAMES = (_NEW_MESSAGE_LIST_CLASS_NAME, _CLASSIC_MESSAGE_LIST_CLASS_NAME)
 # One pass over the message text, so a span can only ever be one kind of link.
 # Only web, mail and Telegram links are recognised: a message is written by
 # someone else, so a file path or other scheme in it is never opened.
@@ -2213,7 +2214,12 @@ def canShowMessageFile() -> bool:
 	if not isOnMessage():
 		return False
 	message = _focusObject()
-	if _automationIdContainsClass(message, _CLASSIC_MESSAGE_LIST_CLASS_NAME):
+	if not _hasUIA:
+		# Qt often exposes only a generic widget ID on Linux. Leave Space to Telegram then.
+		listId = _safeStringAttribute(_messageListOf(message), "accessibleId")
+		if _NEW_MESSAGE_LIST_CLASS_NAME not in _automationIdClassNames(listId):
+			return False
+	elif _automationIdContainsClass(message, _CLASSIC_MESSAGE_LIST_CLASS_NAME):
 		# The menu of the classic view does not tell whether a file has been downloaded.
 		return False
 	cells = _rowCells(message)

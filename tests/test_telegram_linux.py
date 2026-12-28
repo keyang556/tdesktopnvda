@@ -566,7 +566,18 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self._pressed(), ["Download Selected"])
 		self.assertEqual(self.messages, ["Downloading"])
 
+	def test_space_passes_through_in_classic_or_unidentified_views(self):
+		for identifier in ("QApplication.HistoryInner", "QApplication.Ui::RpWidget", ""):
+			with self.subTest(identifier=identifier):
+				self.main.messageList.accessibleId = identifier
+				self._fileMessage()
+				self.assertFalse(self.module.showMessageFile())
+				self.assertTrue(self.module.canSaveMessageFile())
+				self.runCalls()
+				self.assertEqual(self.state.sent, [])
+
 	def test_shows_the_file_of_a_message(self):
+		self.main.messageList.accessibleId = "QApplication.HistoryView::ListWidget"
 		self._fileMessage("Save As...", "Show in Folder")
 		self.assertTrue(self.module.showMessageFile())
 		self.runCalls()
@@ -581,6 +592,7 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.assertEqual(self.messages, ["Telegram cannot show this file. Press Control+S to download it"])
 
 	def test_leaves_the_keys_alone_without_a_file(self):
+		self.main.messageList.accessibleId = "QApplication.HistoryView::ListWidget"
 		self._fileMessage(fileName="song.mp3")
 		self.assertFalse(self.module.showMessageFile())
 		self.state.focus = self.main.chat
