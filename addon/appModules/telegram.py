@@ -142,6 +142,9 @@ OMIT_LIST_NAMES = "omitListNames"
 READ_NEW_MESSAGES = "readNewMessages"
 # Whether a sound tells that a message in the open chat has been sent.
 PLAY_SENT_SOUND = "playSentSound"
+#: Whether the user has read about the permission Telegram asks for before its command
+#: line interface can be used. globalPlugins._telegramCli keeps it; it is not in the settings.
+AUTOMATION_EXPLAINED = "automationExplained"
 CONFIG_SPEC = {
 	# How a reply is read on focus. Left Arrow reads the original message in any case.
 	REPLY_READING: (
@@ -164,6 +167,7 @@ CONFIG_SPEC = {
 	OMIT_LIST_NAMES: "boolean(default=False)",
 	READ_NEW_MESSAGES: "boolean(default=True)",
 	PLAY_SENT_SOUND: "boolean(default=True)",
+	AUTOMATION_EXPLAINED: "boolean(default=False)",
 }
 # The defaults again, for when the global plug-in has not registered the settings.
 _SETTING_DEFAULTS: dict[str, Any] = {
@@ -178,6 +182,7 @@ _SETTING_DEFAULTS: dict[str, Any] = {
 	OMIT_LIST_NAMES: False,
 	READ_NEW_MESSAGES: True,
 	PLAY_SENT_SOUND: True,
+	AUTOMATION_EXPLAINED: False,
 }
 # Telegram gives each part of a message a cell of its own, and since 7.5.4 each
 # cell carries a fixed, untranslated AutomationId naming the part it holds.
@@ -1334,7 +1339,6 @@ class _CallPanelButtons(NamedTuple):
 	answerHangup: Any | None = None
 	declineCancel: Any | None = None
 	microphone: Any | None = None
-	camera: Any | None = None
 
 
 def _visibleCallButtons(root: object) -> tuple[Any, ...]:
@@ -1450,7 +1454,7 @@ def _callPanelButtons(root: object) -> _CallPanelButtons:
 		return _CallPanelButtons(answerHangup=answerHangup, declineCancel=cancel)
 	if len(withCorner) != 2:
 		return _CallPanelButtons()
-	(cameraLeft, camera), (microphoneLeft, microphone) = withCorner
+	(cameraLeft, _camera), (microphoneLeft, microphone) = withCorner
 
 	answerHangupLeft, answerHangup = _lastButtonLeftOf(plain, microphoneLeft)
 	if answerHangupLeft is not None and answerHangupLeft <= cameraLeft:
@@ -1468,7 +1472,6 @@ def _callPanelButtons(root: object) -> _CallPanelButtons:
 		answerHangup=answerHangup,
 		declineCancel=declineCancel,
 		microphone=microphone,
-		camera=camera,
 	)
 
 
@@ -1715,21 +1718,6 @@ def _pressCallButton(button: Any | None, failure: str) -> None:
 	_press(button, pressed, comeBack=True)
 
 
-def answerCall() -> None:
-	"""Accept the call Telegram is ringing for."""
-	buttons = _telegramCallPanel()
-	# Telegram shares one button between answering and hanging up, and its
-	# Cancel button (a pending outgoing call, or a busy redial offer) sits in
-	# the same slot as Decline, so a neighbour alone does not prove there is a
-	# ringing call to answer. While a local outgoing call awaits confirmation,
-	# Telegram also replaces the camera with a cornerless "Start call" trigger
-	# and hides the microphone button - requiring the microphone too keeps
-	# this command from placing that pending call instead of reporting there
-	# is nothing to answer.
-	isRinging = buttons.declineCancel is not None and buttons.microphone is not None
-	_pressCallButton(buttons.answerHangup if isRinging else None, _("No incoming call"))
-
-
 def endCall() -> None:
 	"""Decline the incoming Telegram call, or end the call in progress."""
 	buttons = _telegramCallPanel()
@@ -1737,16 +1725,6 @@ def endCall() -> None:
 	# button is the one that hangs up.
 	target = buttons.declineCancel if buttons.declineCancel is not None else buttons.answerHangup
 	_pressCallButton(target, _("Not in a call"))
-
-
-def toggleCallMicrophone() -> None:
-	"""Mute or unmute the microphone in Telegram's call."""
-	_pressCallButton(_telegramCallPanel().microphone, _("Not in a call"))
-
-
-def toggleCallCamera() -> None:
-	"""Turn the camera on or off in Telegram's call."""
-	_pressCallButton(_telegramCallPanel().camera, _("Not in a call"))
 
 
 def _findByAutomationId(

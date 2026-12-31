@@ -1099,15 +1099,6 @@ class TelegramAppModuleTests(unittest.TestCase):
 
 		self.assertTrue(chat.focused)
 
-	def test_call_panel_names_the_action_it_performs(self):
-		panel = _callPanel(incoming=True)
-		self.module._testApi.foregroundObject = panel.window
-
-		self.module.answerCall()
-
-		self.assertEqual(panel.answer.actionCount, 1)
-		self.assertEqual(self.module._testUi.messages, ["Accept"])
-
 	def test_incoming_call_is_declined_rather_than_answered(self):
 		panel = _callPanel(incoming=True)
 		self.module._testApi.foregroundObject = panel.window
@@ -1127,38 +1118,25 @@ class TelegramAppModuleTests(unittest.TestCase):
 		self.assertEqual(panel.answer.actionCount, 1)
 		self.assertEqual(self.module._testUi.messages, ["End call"])
 
-	def test_answer_never_hangs_up_an_established_call(self):
-		panel = _callPanel(incoming=False)
-		self.module._testApi.foregroundObject = panel.window
+	def test_ending_a_call_presses_no_other_button(self):
+		for incoming in (False, True):
+			with self.subTest(incoming=incoming):
+				panel = _callPanel(incoming=incoming)
+				self.module._testApi.foregroundObject = panel.window
 
-		self.module.answerCall()
+				self.module.endCall()
 
-		self.assertEqual(panel.answer.actionCount, 0)
-		self.assertEqual(self.module._testUi.messages, ["No incoming call"])
+				for button in (
+					panel.microphone,
+					panel.audioDevice,
+					panel.camera,
+					panel.cameraDevice,
+					panel.screencast,
+					panel.addPeople,
+				):
+					self.assertEqual(button.actionCount, 0)
 
-	def test_microphone_and_camera_are_told_apart_by_their_corner_button(self):
-		panel = _callPanel(incoming=False)
-		self.module._testApi.foregroundObject = panel.window
-
-		self.module.toggleCallMicrophone()
-		self.module.toggleCallCamera()
-
-		self.assertEqual(panel.microphone.actionCount, 1)
-		self.assertEqual(panel.camera.actionCount, 1)
-		self.assertEqual(panel.screencast.actionCount, 0)
-		self.assertEqual(panel.addPeople.actionCount, 0)
-		self.assertEqual(self.module._testUi.messages, ["Mute", "Start video"])
-
-	def test_device_selection_corner_buttons_are_never_pressed(self):
-		panel = _callPanel(incoming=False)
-		self.module._testApi.foregroundObject = panel.window
-
-		self.module.toggleCallMicrophone()
-
-		self.assertEqual(panel.audioDevice.actionCount, 0)
-		self.assertEqual(panel.cameraDevice.actionCount, 0)
-
-	def test_call_commands_reach_a_call_window_behind_the_foreground(self):
+	def test_call_command_reaches_a_call_window_behind_the_foreground(self):
 		panel = _callPanel(incoming=True)
 		appModule = types.SimpleNamespace(appName="telegram")
 		panel.window.appModule = appModule
@@ -1167,28 +1145,23 @@ class TelegramAppModuleTests(unittest.TestCase):
 		self.module._testApi.foregroundObject = mainWindow
 		self.module._testApi.desktopObject.children = [panel.window]
 
-		self.module.answerCall()
+		self.module.endCall()
 
-		self.assertEqual(panel.answer.actionCount, 1)
+		self.assertEqual(panel.decline.actionCount, 1)
 
-	def test_call_commands_report_when_no_call_is_running(self):
+	def test_call_command_reports_when_no_call_is_running(self):
 		self.module._testApi.foregroundObject = _FakeUIA()
 
 		self.module.endCall()
-		self.module.toggleCallMicrophone()
-		self.module.toggleCallCamera()
 
-		self.assertEqual(
-			self.module._testUi.messages,
-			["Not in a call", "Not in a call", "Not in a call"],
-		)
+		self.assertEqual(self.module._testUi.messages, ["Not in a call"])
 
 	def test_call_command_contains_provider_action_failure(self):
 		panel = _callPanel(incoming=False)
-		panel.microphone.failAction = True
+		panel.answer.failAction = True
 		self.module._testApi.foregroundObject = panel.window
 
-		self.module.toggleCallMicrophone()
+		self.module.endCall()
 
 		self.assertEqual(self.module._testUi.messages, ["Not in a call"])
 
@@ -1202,30 +1175,6 @@ class TelegramAppModuleTests(unittest.TestCase):
 		self.module.endCall()
 
 		self.assertEqual(panel.decline.actionCount, 1)
-
-	def test_answer_does_not_start_a_pending_outgoing_call(self):
-		# calls_panel.cpp Panel::updateHangupGeometry(), isWaitingUser branch:
-		# a local outgoing call awaiting confirmation replaces the camera with
-		# a cornerless "Start video" button in its slot, hides the microphone,
-		# and the shared button reads "Start call" - Screencast, Decline and
-		# Mute are all absent, leaving Start video - Cancel - Start call.
-		width = _CALL_BUTTON_WIDTH
-		left = 300
-		startVideo = _callButton("Start video", left - width)
-		cancel = _callButton("Cancel", left)
-		startCall = _callButton("Start call", left + width)
-		window = _FakeUIA(
-			className="class Calls::Panel",
-			children=[startVideo, cancel, startCall],
-		)
-		self.module._testApi.foregroundObject = window
-
-		self.module.answerCall()
-
-		self.assertEqual(startCall.actionCount, 0)
-		self.assertEqual(cancel.actionCount, 0)
-		self.assertEqual(startVideo.actionCount, 0)
-		self.assertEqual(self.module._testUi.messages, ["No incoming call"])
 
 	def test_end_call_still_cancels_a_pending_outgoing_call(self):
 		# Cancelling the not-yet-placed call is a reasonable "end call", even
@@ -1269,16 +1218,12 @@ class TelegramAppModuleTests(unittest.TestCase):
 		)
 		self.module._testApi.foregroundObject = window
 
-		self.module.answerCall()
 		self.module.endCall()
 
 		self.assertEqual(cancel.actionCount, 0)
 		self.assertEqual(startVideo.actionCount, 0)
 		self.assertEqual(mute.actionCount, 0)
-		self.assertEqual(
-			self.module._testUi.messages,
-			["No incoming call", "Not in a call"],
-		)
+		self.assertEqual(self.module._testUi.messages, ["Not in a call"])
 
 	def test_app_module_leaves_the_commands_to_the_global_plugin(self):
 		# Defining them here as well would put a second, identically described
