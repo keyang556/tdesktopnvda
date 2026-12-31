@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: telegramDesktop 0.1.6-beta2\n"
+"Project-Id-Version: telegramDesktop 0.1.6\n"
 "Report-Msgid-Bugs-To: nvda-translations@groups.io\n"
 "POT-Creation-Date: 2026-12-23 00:00+0800\n"
 "PO-Revision-Date: 2026-12-23 00:00+0800\n"
@@ -14,18 +14,6 @@ msgstr ""
 
 msgid "Telegram Desktop Accessibility"
 msgstr "Доступность Telegram Desktop"
-
-msgid ""
-"Improves Telegram Desktop accessibility for NVDA users.\n"
-"\n"
-"Adds Alt+1 to move focus to the chat list, Alt+M to open Telegram's main menu, and Alt+Y, Alt+N, Alt+A and Alt+V to answer a call, hang up, mute the microphone and turn the camera on or off. The add-on uses Telegram's stable UIA class information and leaves Telegram's native accessible names unchanged."
-msgstr ""
-"Улучшает доступность Telegram Desktop для пользователей NVDA.\n"
-"\n"
-"Добавляет Alt+1 для перемещения фокуса в список чатов, Alt+M для открытия главного меню Telegram, а также Alt+Y, Alt+N, Alt+A и Alt+V для ответа на звонок, его завершения, включения микрофона и включения камеры. Дополнение использует стабильные сведения о классах UIA Telegram и сохраняет исходные доступные имена Telegram."
-
-msgid "Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, which can be turned off in the settings. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space. A sound tells when your message in the open chat has been sent, which can be turned off in the settings. The media details of a message are now read before its text by default. This is a beta version for testing."
-msgstr "Добавлены Ctrl+S для сохранения файлов и фотографий из сообщения и пробел для скачивания файла или его показа в папке. Новые сообщения в открытом чате читаются по мере поступления; это можно отключить в настройках. Добавлена поддержка Linux с Linda, портом NVDA; там пробел только показывает файлы, но не скачивает их. После отправки вашего сообщения в открытом чате воспроизводится звук; это можно отключить в настройках. Сведения о медиа теперь по умолчанию читаются перед текстом сообщения. Это бета-версия для тестирования."
 
 msgid "Move focus to chat list"
 msgstr "Переместить фокус в список чатов"
@@ -42,20 +30,8 @@ msgstr "Открыть главное меню"
 msgid "Main menu is not available"
 msgstr "Главное меню недоступно"
 
-msgid "Answer the incoming call"
-msgstr "Ответить на входящий звонок"
-
 msgid "Decline the incoming call, or end the call in progress"
 msgstr "Отклонить входящий звонок или завершить текущий"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "Включить или выключить микрофон во время звонка"
-
-msgid "Turn the camera on or off during a call"
-msgstr "Включить или выключить камеру во время звонка"
-
-msgid "No incoming call"
-msgstr "Входящих звонков нет"
 
 msgid "Not in a call"
 msgstr "Вы не в звонке"
@@ -214,10 +190,10 @@ msgid "Omit the names of the chat list and message list when entering them"
 msgstr "Не произносить названия списка чатов и списка сообщений при переходе в них"
 
 msgid "Open Telegram Desktop and add-on version information and the state of screen reader mode in a read-only window"
-msgstr "Открыть сведения о версиях Telegram Desktop и дополнения и состоянии режима экранного диктора в окне только для чтения"
+msgstr "Открыть сведения о версиях Telegram Desktop и дополнения и состоянии режима чтения с экрана в окне только для чтения"
 
 msgid "Telegram Desktop version: {telegramVersion}.\nAdd-on version: {addonVersion}.\nTelegram's screen reader mode: {screenReaderMode}."
-msgstr "Версия Telegram Desktop: {telegramVersion}.\nВерсия дополнения: {addonVersion}.\nРежим экранного диктора Telegram: {screenReaderMode}."
+msgstr "Версия Telegram Desktop: {telegramVersion}.\nВерсия дополнения: {addonVersion}.\nРежим чтения с экрана Telegram: {screenReaderMode}."
 
 msgid "enabled"
 msgstr "включён"
@@ -246,3 +222,396 @@ msgstr "Загрузка"
 
 msgid "Unable to save the file in this message"
 msgstr "Не удалось сохранить файл из этого сообщения"
+
+msgid "Improves Telegram Desktop accessibility for NVDA users.\n\nAdds Alt+1 to move focus to the chat list, Alt+M to open Telegram's main menu, Alt+N to decline a call or hang up, and Alt+C to control notifications, proxies, themes and chat folders through Telegram's official command line interface. The add-on uses Telegram's stable UIA class information and leaves Telegram's native accessible names unchanged. Needs Telegram Desktop 7.6 or later."
+msgstr "Улучшает доступность Telegram Desktop для пользователей NVDA.\n\nДобавляет Alt+1 для перехода к списку чатов, Alt+M для открытия главного меню Telegram, Alt+N для отклонения и завершения звонка и Alt+C для управления уведомлениями, прокси, темами и папками с чатами через официальный интерфейс командной строки Telegram. Дополнение использует стабильные сведения о классах UIA и не изменяет доступные названия самого Telegram. Нужен Telegram Desktop 7.6 или более поздней версии."
+
+msgid "Telegram Desktop 7.6 or later is now needed. Added Alt+C to control Telegram through its new official command line interface: notifications, connection, proxies, themes, chat folders and updates, with a guide to the permission that Telegram asks for the first time. Removed Alt+Y, Alt+A and Alt+V, because Telegram now has its own shortcuts in the call window: Enter answers, Ctrl+Shift+I mutes or unmutes the microphone, and Ctrl+Shift+O turns the camera on or off. Alt+N still hangs up. Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, and a sound tells when your own has been sent; both can be turned off in the settings. The media details of a message are now read before its text by default. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space."
+msgstr "Теперь нужен Telegram Desktop 7.6 или более поздней версии. Добавлено Alt+C для управления Telegram через его новый официальный интерфейс командной строки: уведомления, соединение, прокси, темы, папки с чатами и обновления, с объяснением разрешения, которое Telegram запрашивает в первый раз. Удалены Alt+Y, Alt+A и Alt+V, потому что в окне звонка появились собственные сочетания Telegram: Enter отвечает на звонок, Ctrl+Shift+I включает и выключает микрофон, Ctrl+Shift+O — камеру. Alt+N по-прежнему завершает звонок. Добавлены Ctrl+S для сохранения файлов и фото из сообщения и Пробел для загрузки файла или показа его в папке. Новые сообщения в открытом чате читаются по мере поступления, а после отправки вашего воспроизводится звук; и то и другое можно отключить в настройках. Сведения о медиафайле теперь по умолчанию читаются перед текстом сообщения. Добавлена поддержка Linux с Linda, портом NVDA; там Пробел может только показать файл, но не загрузить его."
+
+msgid "Switch to the call window first"
+msgstr "Сначала перейдите в окно звонка"
+
+msgid "This needs Telegram Desktop 7.6 or later"
+msgstr "Для этого нужен Telegram Desktop 7.6 или более поздней версии"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "Читать новые сообщения в открытом чате по мере поступления"
+
+msgid "Control Telegram's notifications, connection, proxies, theme, chat folders and updates"
+msgstr "Управлять уведомлениями, соединением, прокси, темой, папками с чатами и обновлениями Telegram"
+
+msgid "Turn Telegram's notifications on or off"
+msgstr "Включить или выключить уведомления Telegram"
+
+msgid "Report the state of Telegram's connection"
+msgstr "Сообщить состояние соединения Telegram"
+
+msgid "Turn Telegram's proxy on or off"
+msgstr "Включить или выключить прокси Telegram"
+
+msgid "Switch Telegram to its next proxy"
+msgstr "Переключить Telegram на следующий прокси"
+
+msgid "Red"
+msgstr "Красный"
+
+msgid "Orange"
+msgstr "Оранжевый"
+
+msgid "Purple"
+msgstr "Фиолетовый"
+
+msgid "Green"
+msgstr "Зелёный"
+
+msgid "Cyan"
+msgstr "Голубой"
+
+msgid "Blue"
+msgstr "Синий"
+
+msgid "Pink"
+msgstr "Розовый"
+
+msgid "contacts"
+msgstr "контакты"
+
+msgid "non-contacts"
+msgstr "не контакты"
+
+msgid "groups"
+msgstr "группы"
+
+msgid "channels"
+msgstr "каналы"
+
+msgid "bots"
+msgstr "боты"
+
+msgid "read chats"
+msgstr "прочитанные"
+
+msgid "muted chats"
+msgstr "без звука"
+
+msgid "archived chats"
+msgstr "архивированные"
+
+msgid "Still waiting for Telegram"
+msgstr "Telegram ещё не ответил"
+
+msgid "Telegram asks for your permission. Press Tab until you hear Enable, and press Enter. Do the same in the second box, then use the command again"
+msgstr "Telegram запрашивает разрешение. Нажимайте Tab, пока не услышите Enable, и нажмите Enter. Сделайте то же во втором окне и повторите команду"
+
+msgid "Telegram is locked. Unlock it first"
+msgstr "Telegram заблокирован. Сначала разблокируйте его"
+
+msgid "Telegram is not ready. Unlock it or log in first"
+msgstr "Telegram не готов. Сначала разблокируйте его или войдите"
+
+msgid "This installation of Telegram cannot be controlled from the add-on"
+msgstr "Этой установкой Telegram нельзя управлять из дополнения"
+
+msgid "Telegram cannot be reached. It may use a data folder of its own"
+msgstr "Не удалось связаться с Telegram. Возможно, он использует собственную папку данных"
+
+msgid "Telegram did not answer"
+msgstr "Telegram не ответил"
+
+msgid "No proxies are saved in Telegram"
+msgstr "В Telegram нет сохранённых прокси"
+
+msgid "The proxies have changed. Open the list again"
+msgstr "Список прокси изменился. Откройте его снова"
+
+msgid "Telegram is still checking proxies"
+msgstr "Telegram ещё проверяет прокси"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "Эта ссылка на прокси не подходит для Telegram"
+
+msgid "Close the theme editor in Telegram first"
+msgstr "Сначала закройте редактор тем в Telegram"
+
+msgid "Telegram could not use this theme file"
+msgstr "Telegram не смог использовать этот файл темы"
+
+msgid "This installation of Telegram does not update itself"
+msgstr "Эта установка Telegram не обновляется сама"
+
+msgid "Telegram could not check for updates"
+msgstr "Ошибка при проверке обновлений Telegram"
+
+msgid "The chat folders have changed. Open the list again"
+msgstr "Папки с чатами изменились. Откройте список снова"
+
+msgid "Telegram is still changing the chat folders"
+msgstr "Telegram ещё изменяет папки с чатами"
+
+msgid "The name of a folder can have 1 to 12 characters"
+msgstr "Название папки может содержать от 1 до 12 символов"
+
+msgid "This needs Telegram Premium"
+msgstr "Для этого нужен Telegram Premium"
+
+msgid "Telegram reported a problem: {error}"
+msgstr "Telegram сообщил о проблеме: {error}"
+
+msgid "This command uses the command line interface of Telegram Desktop. Telegram asks once whether other programs may control it.\n\n1. After you choose Continue, Telegram shows a box named Local automation.\n2. Press Tab until you hear Enable, and press Enter. The other buttons are Cancel and Not sure. Their order changes each time, so listen before you press one.\n3. Telegram asks a second time. Choose Enable again.\n4. Use the command again.\n\nAllow this only if you agree with it: from then on, any program that runs under your user account can control Telegram, not only this add-on. It could change the proxy, the theme, the notifications and the chat folders, and read chat IDs and window titles. Telegram 7.6 has no setting to take the permission back.\n\nIf you do not want this, choose Cancel here. The other commands of the add-on do not need it."
+msgstr "Эта команда использует интерфейс командной строки Telegram Desktop. Telegram один раз спросит, могут ли другие программы управлять им.\n\n1. Когда вы выберете «Продолжить», Telegram покажет окно Local automation.\n2. Нажимайте Tab, пока не услышите Enable (включить), и нажмите Enter. Другие кнопки — Cancel (отмена) и Not sure (не уверен). Их порядок каждый раз меняется, поэтому дослушайте название, прежде чем нажимать.\n3. Telegram спросит ещё раз. Снова выберите Enable.\n4. Повторите команду.\n\nРазрешайте, только если вы с этим согласны: после этого любая программа, запущенная под вашей учётной записью, сможет управлять Telegram, а не только это дополнение. Она сможет менять прокси, тему, уведомления и папки с чатами, читать идентификаторы чатов и заголовки окон. В Telegram 7.6 нет настройки, позволяющей отозвать разрешение.\n\nЕсли вы этого не хотите, выберите здесь «Отмена». Остальным командам дополнения разрешение не нужно."
+
+msgid "Allow the add-on to control Telegram"
+msgstr "Разрешить дополнению управлять Telegram"
+
+msgid "C&ontinue"
+msgstr "&Продолжить"
+
+msgid "Telegram control"
+msgstr "Управление Telegram"
+
+msgid "Choose a command"
+msgstr "Выберите команду"
+
+msgid "Turn notifications on or off"
+msgstr "Включить или выключить уведомления"
+
+msgid "State of notifications"
+msgstr "Состояние уведомлений"
+
+msgid "State of the connection"
+msgstr "Состояние соединения"
+
+msgid "Turn the proxy on or off"
+msgstr "Включить или выключить прокси"
+
+msgid "Switch to the next proxy"
+msgstr "Перейти к следующему прокси"
+
+msgid "Use the proxy settings of the system"
+msgstr "Использовать системные настройки прокси"
+
+msgid "Proxies..."
+msgstr "Прокси..."
+
+msgid "Current theme"
+msgstr "Текущая тема"
+
+msgid "Apply a theme from a file..."
+msgstr "Применить тему из файла..."
+
+msgid "Return to the default theme"
+msgstr "Вернуть тему по умолчанию"
+
+msgid "Chat folders..."
+msgstr "Папки с чатами..."
+
+msgid "Check for updates of Telegram"
+msgstr "Проверить обновления Telegram"
+
+msgid "Open Telegram's settings"
+msgstr "Открыть настройки Telegram"
+
+msgid "How to allow these commands..."
+msgstr "Как разрешить эти команды..."
+
+msgid "Notifications on"
+msgstr "Уведомления включены"
+
+msgid "Notifications off"
+msgstr "Уведомления выключены"
+
+msgid "Notifications: {notifications}. Sound: {sound}. Flashing taskbar button: {flash}"
+msgstr "Уведомления: {notifications}. Звук: {sound}. Анимация иконки на панели задач: {flash}"
+
+msgid "Connected"
+msgstr "Подключено"
+
+msgid "Connecting"
+msgstr "Соединение"
+
+msgid "Waiting to connect again"
+msgstr "Ожидание повторного подключения"
+
+msgid "Not connected"
+msgstr "Нет соединения"
+
+msgid "Proxy settings of the system"
+msgstr "Системные настройки прокси"
+
+msgid "Proxy on"
+msgstr "Прокси включён"
+
+msgid "Proxy off"
+msgstr "Прокси выключен"
+
+msgid "not tested"
+msgstr "не проверен"
+
+msgid "unavailable"
+msgstr "недоступен"
+
+msgid "available, {time} ms"
+msgstr "доступен, пинг: {time} мс"
+
+msgid "{proxy}, selected"
+msgstr "{proxy}, выбран"
+
+msgid "Check all proxies"
+msgstr "Проверить все прокси"
+
+msgid "Add a proxy..."
+msgstr "Добавить прокси..."
+
+msgid "Proxies"
+msgstr "Прокси"
+
+msgid "Use this proxy"
+msgstr "Использовать этот прокси"
+
+msgid "Check this proxy"
+msgstr "Проверить этот прокси"
+
+msgid "Remove this proxy"
+msgstr "Удалить этот прокси"
+
+msgid "Checking proxies"
+msgstr "Проверка прокси"
+
+msgid "Proxy saved. To use it, choose it in the list of proxies"
+msgstr "Прокси сохранён. Чтобы использовать его, выберите его в списке прокси"
+
+msgid "This proxy is already saved"
+msgstr "Этот прокси уже есть в списке"
+
+msgid "Proxy link, starting with https://t.me/ or tg://"
+msgstr "Ссылка на прокси, начинается с https://t.me/ или tg://"
+
+msgid "Remove {proxy} from Telegram?"
+msgstr "Удалить {proxy} из Telegram?"
+
+msgid "Proxy removed"
+msgstr "Прокси удалён"
+
+msgid "cloud theme"
+msgstr "облачная тема"
+
+msgid "default"
+msgstr "по умолчанию"
+
+msgid "Theme: {name}. Night mode: {state}"
+msgstr "Тема: {name}. Ночной режим: {state}"
+
+msgid "Telegram themes"
+msgstr "Темы Telegram"
+
+msgid "Apply a theme"
+msgstr "Применить тему"
+
+msgid "Theme applied: {name}"
+msgstr "Тема применена: {name}"
+
+msgid "Default theme restored"
+msgstr "Восстановлена тема по умолчанию"
+
+msgid "An update is ready. Restart Telegram to install it"
+msgstr "Доступна новая версия. Перезапустите Telegram, чтобы установить её"
+
+msgid "Telegram is up to date"
+msgstr "Установлена последняя версия"
+
+msgid "Telegram is downloading an update"
+msgstr "Telegram загружает обновление"
+
+msgid "Unable to open the settings. They are also in Telegram's main menu"
+msgstr "Не удалось открыть настройки. Их также можно открыть из главного меню Telegram"
+
+msgid "Chat folders"
+msgstr "Папки с чатами"
+
+msgid "Choose an account by its folders"
+msgstr "Выберите аккаунт по его папкам"
+
+msgid "Account {number}: {folders}"
+msgstr "Аккаунт {number}: {folders}"
+
+msgid "no folders"
+msgstr "нет папок"
+
+msgid "Limits of this account"
+msgstr "Лимиты этого аккаунта"
+
+msgid "Choose a folder"
+msgstr "Выберите папку"
+
+msgid "Contents..."
+msgstr "Содержимое..."
+
+msgid "Rename..."
+msgstr "Переименовать..."
+
+msgid "Change the icon..."
+msgstr "Изменить значок..."
+
+msgid "Change the color..."
+msgstr "Изменить цвет..."
+
+msgid "Move..."
+msgstr "Переместить..."
+
+msgid "There are no other folders"
+msgstr "Других папок нет"
+
+msgid "none"
+msgstr "нет"
+
+msgid "Kinds of chats included: {kinds}"
+msgstr "Типы чатов в папке: {kinds}"
+
+msgid "Kinds of chats left out: {kinds}"
+msgstr "Исключённые типы чатов: {kinds}"
+
+msgid "Chats added one by one: {count}"
+msgstr "Выбранные чаты: {count}"
+
+msgid "Chats left out one by one: {count}"
+msgstr "Исключённые чаты: {count}"
+
+msgid "Pinned chats: {count}"
+msgstr "Закреплённые чаты: {count}"
+
+msgid "This is a shared folder"
+msgstr "Это общая папка"
+
+msgid "Folder changed"
+msgstr "Папка изменена"
+
+msgid "New name, up to 12 characters"
+msgstr "Новое название, до 12 символов"
+
+msgid "Choose an icon"
+msgstr "Выберите значок"
+
+msgid "Automatic"
+msgstr "Автоматически"
+
+msgid "Choose a color. Colors need Telegram Premium"
+msgstr "Выберите цвет. Для цветов нужен Telegram Premium"
+
+msgid "No color"
+msgstr "Без цвета"
+
+msgid "Folder moved"
+msgstr "Папка перемещена"
+
+msgid "Before {folder}"
+msgstr "Перед «{folder}»"
+
+msgid "At the end"
+msgstr "В конец"
+
+msgid "Move {folder}"
+msgstr "Переместить «{folder}»"
+
+msgid "Up to {folders} folders, with up to {chats} chats in each"
+msgstr "До {folders} папок, до {chats} чатов в каждой"

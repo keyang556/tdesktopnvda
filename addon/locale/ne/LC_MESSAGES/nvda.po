@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/ne/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "च्याट सूची फेला परेन"
 
 msgid "Chat list is empty"
 msgstr "च्याट सूची खाली छ"
-
-msgid "Answer the incoming call"
-msgstr "कल स्वीकार गर्नुहोस्"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "\"म्युट/अनम्युट माइक्रोफोन\" बटन थिच्नुहोस्"
-
-msgid "Turn the camera on or off during a call"
-msgstr "\"क्यामेरा सक्षम/असक्षम गर्नुहोस्\" बटन थिच्नुहोस्"
 
 msgid "Read the original message of the current reply"
 msgstr "कुन् शन्देशमा जबाफ प्राप्त भएकोहो, त्यो पनि पढ्नुहोस ।"
@@ -92,3 +85,108 @@ msgstr "च्याटको नाम भन्दा पछाडि"
 
 msgid "Do not speak chat type"
 msgstr "च्याट प्रकार नबोल्ने"
+
+msgid "Main menu"
+msgstr "मुख्य मेनु"
+
+msgid "Profile"
+msgstr "प्रोफाइल"
+
+msgid "Record voice message"
+msgstr "भ्वाइस सन्देश रेकर्ड गर्ने"
+
+msgid "Main menu is not available"
+msgstr "नेभिगेसन मेनु उपलब्ध छैन"
+
+msgid "Downloading"
+msgstr "डाउनलोड हुँदै"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "हाल चलिरहेको च्याटमा नयाँ सन्देशहरूको स्वचालित पठन सक्षम गर्नुहोस्"
+
+msgid "Open main menu"
+msgstr "नेभिगेसन मेनु खोल्नुहोस्"
+
+msgid "contacts"
+msgstr "सम्पर्कहरू"
+
+msgid "non-contacts"
+msgstr "सम्पर्कमा नभएकाहरू"
+
+msgid "groups"
+msgstr "समूहहरू"
+
+msgid "channels"
+msgstr "च्यानलहरू"
+
+msgid "bots"
+msgstr "बोटहरू"
+
+msgid "read chats"
+msgstr "पढिएका"
+
+msgid "muted chats"
+msgstr "मौन गरिएका"
+
+msgid "archived chats"
+msgstr "सङ्ग्रहित"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "प्रोक्सी लिङ्क अमान्य छ"
+
+msgid "Telegram could not check for updates"
+msgstr "अपडेट जाँच गर्न सकिएन"
+
+msgid "C&ontinue"
+msgstr "जारी राख्नुहोस्"
+
+msgid "Use the proxy settings of the system"
+msgstr "प्रणालीको प्रोक्सी सेटिङ प्रयोग गर्ने"
+
+msgid "Proxies..."
+msgstr "प्रोक्सी सेटिङ..."
+
+msgid "Chat folders..."
+msgstr "च्याट फोल्डरहरू..."
+
+msgid "Check for updates of Telegram"
+msgstr "अपडेट जाँच गर्नुहोस्"
+
+msgid "Connecting"
+msgstr "जडान हुँदै"
+
+msgid "not tested"
+msgstr "परीक्षण गरिएको छैन"
+
+msgid "unavailable"
+msgstr "उपलब्ध छैन"
+
+msgid "available, {time} ms"
+msgstr "उपलब्ध (पिङ: {time} ms)"
+
+msgid "Add a proxy..."
+msgstr "प्रोक्सी थप्नुहोस्..."
+
+msgid "Proxies"
+msgstr "प्रोक्सी सेटिङ"
+
+msgid "This proxy is already saved"
+msgstr "यो प्रोक्सी पहिले नै सूचीमा छ"
+
+msgid "default"
+msgstr "पूर्वनिर्धारित"
+
+msgid "Apply a theme"
+msgstr "यो थिम लागू गर्नुहोस्"
+
+msgid "Telegram is up to date"
+msgstr "सबैभन्दा नयाँ संस्करण इन्स्टल गरिएको छ"
+
+msgid "Chat folders"
+msgstr "च्याट फोल्डरहरू"
+
+msgid "Rename..."
+msgstr "नाम परिवर्तन गर्नुहोस्..."
+
+msgid "Choose an icon"
+msgstr "आइकन छान्नुहोस्"

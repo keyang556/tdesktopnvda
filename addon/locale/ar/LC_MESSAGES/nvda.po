@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/ar/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "قائمة الدردشات غير موجودة"
 
 msgid "Chat list is empty"
 msgstr "قائمة الدردشات فارغة"
-
-msgid "Answer the incoming call"
-msgstr "قبول المكالمة"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "الضغط على زر \"كتم / إلغاء كتم المايكروفون\""
-
-msgid "Turn the camera on or off during a call"
-msgstr "اضغط على زر \"تفعيل / تعطيل الكاميرا\""
 
 msgid "Read the original message of the current reply"
 msgstr "قراءة الرسالة الأصلية التي تم الرد عليها"
@@ -92,3 +85,108 @@ msgstr "بعد اسم الدردشة"
 
 msgid "Do not speak chat type"
 msgstr "لم يتم نُطْقِ  نوع الدردشة"
+
+msgid "Main menu"
+msgstr "القائمة الرئيسية"
+
+msgid "Profile"
+msgstr "الملف الشخصي"
+
+msgid "Record voice message"
+msgstr "تسجيل رسالة صوتية"
+
+msgid "Main menu is not available"
+msgstr "قائمة التنقل غير موجودة"
+
+msgid "Downloading"
+msgstr "يتم التنزيل"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "تمكين القراءة التلقائية للرسائل الجديدة في الدردشة الحالية"
+
+msgid "Open main menu"
+msgstr "فتح قائمة التنقل"
+
+msgid "contacts"
+msgstr "جهات الاتصال"
+
+msgid "non-contacts"
+msgstr "آخرون"
+
+msgid "groups"
+msgstr "المجموعات"
+
+msgid "channels"
+msgstr "القنوات"
+
+msgid "bots"
+msgstr "البوتات"
+
+msgid "read chats"
+msgstr "المقروءة"
+
+msgid "muted chats"
+msgstr "المكتومة"
+
+msgid "archived chats"
+msgstr "المؤرشفة"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "رابط الخادم الوسيط غير صالح"
+
+msgid "Telegram could not check for updates"
+msgstr "فشل التحقق من وجود تحديثات"
+
+msgid "C&ontinue"
+msgstr "متابعة"
+
+msgid "Use the proxy settings of the system"
+msgstr "استخدام إعدادات بروكسي النظام"
+
+msgid "Proxies..."
+msgstr "إعدادات البروكسي..."
+
+msgid "Chat folders..."
+msgstr "المجلّدات..."
+
+msgid "Check for updates of Telegram"
+msgstr "التحقق من وجود تحديث"
+
+msgid "Connecting"
+msgstr "يتم الاتصال"
+
+msgid "not tested"
+msgstr "لم يتم اختباره"
+
+msgid "unavailable"
+msgstr "غير متاح"
+
+msgid "available, {time} ms"
+msgstr "متاح (التماس: {time} ج.ث)"
+
+msgid "Add a proxy..."
+msgstr "إضافة خادم وسيط..."
+
+msgid "Proxies"
+msgstr "إعدادات البروكسي"
+
+msgid "This proxy is already saved"
+msgstr "هذا الخادم الوسيط موجود في القائمة بالفعل"
+
+msgid "default"
+msgstr "الافتراضي"
+
+msgid "Apply a theme"
+msgstr "تطبيق هذا النمط"
+
+msgid "Telegram is up to date"
+msgstr "النسخة الأحدث مثبتة"
+
+msgid "Chat folders"
+msgstr "المجلّدات"
+
+msgid "Rename..."
+msgstr "إعادة تسمية..."
+
+msgid "Choose an icon"
+msgstr "اختيار أيقونة"

@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/fa/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "لیست گفت و گوها یافت نشد."
 
 msgid "Chat list is empty"
 msgstr "لیست گفت و گوها خالی است."
-
-msgid "Answer the incoming call"
-msgstr "پاسخ دادن به تماس."
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "فشار بده دکمه ی فعال/غیر فعال کردن میکروفون را."
-
-msgid "Turn the camera on or off during a call"
-msgstr "دکمه ی \"فعال/غیر فعال کردن دوربین\" را فشار بده."
 
 msgid "Read the original message of the current reply"
 msgstr "اعلام پیام اصلی، پیامی که به آن پاسخ داده شده است"
@@ -92,3 +85,108 @@ msgstr "بعد از نام گفت و گو"
 
 msgid "Do not speak chat type"
 msgstr "نوع گفتوگو را اعلام نکن."
+
+msgid "Main menu"
+msgstr "منوی اصلی"
+
+msgid "Profile"
+msgstr "پروفایل"
+
+msgid "Record voice message"
+msgstr "ضبط پیام صوتی"
+
+msgid "Main menu is not available"
+msgstr "فهرست مسیریابی در دسترس نیست."
+
+msgid "Downloading"
+msgstr "در حال دانلود"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "فعال کردن خواندن خودکار پیام‌های جدید در گفت‌وگوی فعلی"
+
+msgid "Open main menu"
+msgstr "باز کردن فهرست مسیریابی."
+
+msgid "contacts"
+msgstr "مخاطبین"
+
+msgid "non-contacts"
+msgstr "غیرمخاطبین"
+
+msgid "groups"
+msgstr "گروه‌ها"
+
+msgid "channels"
+msgstr "کانال‌ها"
+
+msgid "bots"
+msgstr "ربات‌ها"
+
+msgid "read chats"
+msgstr "خوانده شده"
+
+msgid "muted chats"
+msgstr "بی‌صدا"
+
+msgid "archived chats"
+msgstr "بایگانی"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "لینک پروکسی نامعتبر است"
+
+msgid "Telegram could not check for updates"
+msgstr "بررسی به‌روزرسانی انجام نشد"
+
+msgid "C&ontinue"
+msgstr "ادامه"
+
+msgid "Use the proxy settings of the system"
+msgstr "استفاده از تنظیمات پروکسی سیستم"
+
+msgid "Proxies..."
+msgstr "تنظیمات پروکسی..."
+
+msgid "Chat folders..."
+msgstr "پوشه‌ها..."
+
+msgid "Check for updates of Telegram"
+msgstr "بررسی برای به‌روزرسانی"
+
+msgid "Connecting"
+msgstr "در حال اتصال"
+
+msgid "not tested"
+msgstr "تست نشده"
+
+msgid "unavailable"
+msgstr "غیر قابل دسترس"
+
+msgid "available, {time} ms"
+msgstr "در دسترس (پینگ: {time} میلی‌ثانیه)"
+
+msgid "Add a proxy..."
+msgstr "افزودن پروکسی..."
+
+msgid "Proxies"
+msgstr "تنظیمات پروکسی"
+
+msgid "This proxy is already saved"
+msgstr "این پروکسی در حال حاضر در لیست وجود دارد"
+
+msgid "default"
+msgstr "پیش‌فرض"
+
+msgid "Apply a theme"
+msgstr "اعمال این پوسته"
+
+msgid "Telegram is up to date"
+msgstr "آخرین نسخه نصب شده است"
+
+msgid "Chat folders"
+msgstr "پوشه‌ها"
+
+msgid "Rename..."
+msgstr "تغییر نام..."
+
+msgid "Choose an icon"
+msgstr "یک آیکون انتخاب کنید"

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: telegramDesktop 0.1.6-beta2\n"
+"Project-Id-Version: telegramDesktop 0.1.6\n"
 "Report-Msgid-Bugs-To: nvda-translations@groups.io\n"
 "POT-Creation-Date: 2026-12-23 00:00+0800\n"
 "PO-Revision-Date: 2026-12-23 00:00+0800\n"
@@ -15,26 +15,14 @@ msgstr ""
 msgid "Telegram Desktop Accessibility"
 msgstr "Telegram 电脑版无障碍支持"
 
-msgid ""
-"Improves Telegram Desktop accessibility for NVDA users.\n"
-"\n"
-"Adds Alt+1 to move focus to the chat list, Alt+M to open Telegram's main menu, and Alt+Y, Alt+N, Alt+A and Alt+V to answer a call, hang up, mute the microphone and turn the camera on or off. The add-on uses Telegram's stable UIA class information and leaves Telegram's native accessible names unchanged."
-msgstr ""
-"改善 Telegram 电脑版与 NVDA 配合使用时的无障碍体验。\n"
-"\n"
-"新增 Alt+1 将焦点移到会话列表、Alt+M 打开 Telegram 主菜单，以及 Alt+Y、Alt+N、Alt+A 和 Alt+V 用于接听通话、挂断、开关麦克风与开关摄像头。附加组件使用 Telegram 稳定的 UIA 类信息，并保留 Telegram 原有的无障碍名称。"
-
-msgid "Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, which can be turned off in the settings. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space. A sound tells when your message in the open chat has been sent, which can be turned off in the settings. The media details of a message are now read before its text by default. This is a beta version for testing."
-msgstr "新增 Ctrl+S 保存消息中的文件和照片，以及空格键下载文件或在文件夹中显示文件。打开的会话收到新消息时会自动朗读，可在设置中关闭。新增支持 Linux 上的 Linda（NVDA 的移植版本），在该平台空格键只能显示文件，不能下载。自己的消息在打开的会话中送出后会播放声音，可在设置中关闭。现在默认先读媒体信息，再读消息文字。这是供测试用的 beta 版本。"
-
 msgid "Move focus to chat list"
-msgstr "将焦点移到会话列表"
+msgstr "将焦点移到聊天列表"
 
 msgid "Chat list not found"
-msgstr "找不到会话列表"
+msgstr "找不到聊天列表"
 
 msgid "Chat list is empty"
-msgstr "会话列表为空"
+msgstr "聊天列表为空"
 
 msgid "Open main menu"
 msgstr "打开主菜单"
@@ -42,20 +30,8 @@ msgstr "打开主菜单"
 msgid "Main menu is not available"
 msgstr "主菜单不可用"
 
-msgid "Answer the incoming call"
-msgstr "接听来电"
-
 msgid "Decline the incoming call, or end the call in progress"
 msgstr "拒接来电，或挂断进行中的通话"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "通话中开启或关闭麦克风"
-
-msgid "Turn the camera on or off during a call"
-msgstr "通话中开启或关闭摄像头"
-
-msgid "No incoming call"
-msgstr "没有来电"
 
 msgid "Not in a call"
 msgstr "当前不在通话中"
@@ -127,10 +103,10 @@ msgid "Message list not found"
 msgstr "找不到消息列表"
 
 msgid "Move focus to list of chat folders"
-msgstr "将焦点移至会话文件夹列表"
+msgstr "将焦点移至聊天文件夹列表"
 
 msgid "Chat folder list not found"
-msgstr "找不到会话文件夹列表"
+msgstr "找不到聊天文件夹列表"
 
 msgid "Go to message input field"
 msgstr "前往消息输入框"
@@ -190,28 +166,28 @@ msgid "Read the text of a message before its media details"
 msgstr "先读消息文字，再读媒体信息"
 
 msgid "Omit \"Received\" and \"Seen\" from the chat list"
-msgstr "省略会话列表中的“已收到”和“已读”"
+msgstr "省略聊天列表中的“已收到”和“已读”"
 
 msgid "Speak the type of chat in the chat list:"
-msgstr "会话列表中会话类型的朗读位置："
+msgstr "聊天列表中聊天类型的朗读位置："
 
 msgid "Before chat name"
-msgstr "在会话名称之前"
+msgstr "在聊天名称之前"
 
 msgid "After chat name"
-msgstr "在会话名称之后"
+msgstr "在聊天名称之后"
 
 msgid "Do not speak chat type"
-msgstr "不读出会话类型"
+msgstr "不读出聊天类型"
 
 msgid "Announce muted chats in the chat list"
-msgstr "在会话列表中读出已静音的会话"
+msgstr "在聊天列表中读出已静音的聊天"
 
 msgid "Play a sound when a message is sent"
 msgstr "消息发送后播放声音"
 
 msgid "Omit the names of the chat list and message list when entering them"
-msgstr "进入会话列表和消息列表时省略列表名称"
+msgstr "进入聊天列表和消息列表时省略列表名称"
 
 msgid "Open Telegram Desktop and add-on version information and the state of screen reader mode in a read-only window"
 msgstr "在只读窗口中打开 Telegram Desktop 和附加组件的版本信息，以及屏幕阅读器模式的状态"
@@ -246,3 +222,396 @@ msgstr "正在下载"
 
 msgid "Unable to save the file in this message"
 msgstr "无法保存此消息中的文件"
+
+msgid "Improves Telegram Desktop accessibility for NVDA users.\n\nAdds Alt+1 to move focus to the chat list, Alt+M to open Telegram's main menu, Alt+N to decline a call or hang up, and Alt+C to control notifications, proxies, themes and chat folders through Telegram's official command line interface. The add-on uses Telegram's stable UIA class information and leaves Telegram's native accessible names unchanged. Needs Telegram Desktop 7.6 or later."
+msgstr "改善 NVDA 用户操作 Telegram Desktop 的无障碍体验。\n\n新增 Alt+1 将焦点移到聊天列表、Alt+M 打开 Telegram 主菜单、Alt+N 拒接或挂断通话，以及 Alt+C 通过 Telegram 官方命令行界面控制通知、代理、主题和聊天文件夹。附加组件使用 Telegram 稳定的 UIA 类信息，并保留 Telegram 原有的无障碍名称。需要 Telegram Desktop 7.6 或更高版本。"
+
+msgid "Telegram Desktop 7.6 or later is now needed. Added Alt+C to control Telegram through its new official command line interface: notifications, connection, proxies, themes, chat folders and updates, with a guide to the permission that Telegram asks for the first time. Removed Alt+Y, Alt+A and Alt+V, because Telegram now has its own shortcuts in the call window: Enter answers, Ctrl+Shift+I mutes or unmutes the microphone, and Ctrl+Shift+O turns the camera on or off. Alt+N still hangs up. Added Ctrl+S to save the files and photos in a message, and Space to download a file or show it in its folder. New messages in the open chat are read as they arrive, and a sound tells when your own has been sent; both can be turned off in the settings. The media details of a message are now read before its text by default. Added support for Linux with Linda, a port of NVDA, where files can be shown but not downloaded with Space."
+msgstr "最低需要 Telegram Desktop 7.6。新增 Alt+C，通过 Telegram 新的官方命令行界面控制通知、连接、代理、主题、聊天文件夹和更新，并引导您完成 Telegram 第一次要求的授权。移除 Alt+Y、Alt+A 和 Alt+V，因为 Telegram 已在通话窗口提供官方快捷键：Enter 接听、Ctrl+Shift+I 开启或关闭麦克风、Ctrl+Shift+O 开启或关闭摄像头。Alt+N 仍可挂断通话。新增 Ctrl+S 保存消息中的文件和照片，以及空格键下载文件或在文件夹中显示。当前聊天收到新消息时会自动朗读，自己的消息送出后会播放声音，两者都可在设置中关闭。现在默认先读媒体信息，再读消息文字。新增支持 Linux 上的 Linda（NVDA 的移植版本），在该平台空格键只能显示文件，不能下载。"
+
+msgid "Switch to the call window first"
+msgstr "请先切换到通话窗口"
+
+msgid "This needs Telegram Desktop 7.6 or later"
+msgstr "此功能需要 Telegram Desktop 7.6 或更高版本"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "当前聊天收到新消息时自动朗读"
+
+msgid "Control Telegram's notifications, connection, proxies, theme, chat folders and updates"
+msgstr "控制 Telegram 的通知、连接、代理、主题、聊天文件夹和更新"
+
+msgid "Turn Telegram's notifications on or off"
+msgstr "开启或关闭 Telegram 通知"
+
+msgid "Report the state of Telegram's connection"
+msgstr "报告 Telegram 的连接状态"
+
+msgid "Turn Telegram's proxy on or off"
+msgstr "开启或关闭 Telegram 代理"
+
+msgid "Switch Telegram to its next proxy"
+msgstr "将 Telegram 切换到下一个代理"
+
+msgid "Red"
+msgstr "红色"
+
+msgid "Orange"
+msgstr "橙色"
+
+msgid "Purple"
+msgstr "紫色"
+
+msgid "Green"
+msgstr "绿色"
+
+msgid "Cyan"
+msgstr "青色"
+
+msgid "Blue"
+msgstr "蓝色"
+
+msgid "Pink"
+msgstr "粉色"
+
+msgid "contacts"
+msgstr "联系人"
+
+msgid "non-contacts"
+msgstr "非联系人"
+
+msgid "groups"
+msgstr "群组"
+
+msgid "channels"
+msgstr "频道"
+
+msgid "bots"
+msgstr "机器人"
+
+msgid "read chats"
+msgstr "已读"
+
+msgid "muted chats"
+msgstr "已静音"
+
+msgid "archived chats"
+msgstr "归档"
+
+msgid "Still waiting for Telegram"
+msgstr "仍在等待 Telegram 响应"
+
+msgid "Telegram asks for your permission. Press Tab until you hear Enable, and press Enter. Do the same in the second box, then use the command again"
+msgstr "Telegram 正在请求授权。请按 Tab 直到听见 Enable，再按 Enter。在第二个对话框中重复相同步骤，然后再执行一次命令"
+
+msgid "Telegram is locked. Unlock it first"
+msgstr "Telegram 已锁定，请先解锁"
+
+msgid "Telegram is not ready. Unlock it or log in first"
+msgstr "Telegram 尚未就绪，请先解锁或登录"
+
+msgid "This installation of Telegram cannot be controlled from the add-on"
+msgstr "此 Telegram 安装版本无法由附加组件控制"
+
+msgid "Telegram cannot be reached. It may use a data folder of its own"
+msgstr "无法连接到 Telegram，它可能使用了自定义的数据文件夹"
+
+msgid "Telegram did not answer"
+msgstr "Telegram 没有响应"
+
+msgid "No proxies are saved in Telegram"
+msgstr "Telegram 中没有已保存的代理"
+
+msgid "The proxies have changed. Open the list again"
+msgstr "代理列表已更改，请重新打开列表"
+
+msgid "Telegram is still checking proxies"
+msgstr "Telegram 仍在检查代理"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "这不是 Telegram 可用的代理链接"
+
+msgid "Close the theme editor in Telegram first"
+msgstr "请先关闭 Telegram 的主题编辑器"
+
+msgid "Telegram could not use this theme file"
+msgstr "Telegram 无法使用此主题文件"
+
+msgid "This installation of Telegram does not update itself"
+msgstr "此 Telegram 安装版本不会自行更新"
+
+msgid "Telegram could not check for updates"
+msgstr "Telegram 检查更新失败"
+
+msgid "The chat folders have changed. Open the list again"
+msgstr "文件夹已更改，请重新打开列表"
+
+msgid "Telegram is still changing the chat folders"
+msgstr "Telegram 仍在更改文件夹"
+
+msgid "The name of a folder can have 1 to 12 characters"
+msgstr "文件夹名称须为 1 至 12 个字符"
+
+msgid "This needs Telegram Premium"
+msgstr "此功能需要 Telegram 高级版"
+
+msgid "Telegram reported a problem: {error}"
+msgstr "Telegram 报告了问题：{error}"
+
+msgid "This command uses the command line interface of Telegram Desktop. Telegram asks once whether other programs may control it.\n\n1. After you choose Continue, Telegram shows a box named Local automation.\n2. Press Tab until you hear Enable, and press Enter. The other buttons are Cancel and Not sure. Their order changes each time, so listen before you press one.\n3. Telegram asks a second time. Choose Enable again.\n4. Use the command again.\n\nAllow this only if you agree with it: from then on, any program that runs under your user account can control Telegram, not only this add-on. It could change the proxy, the theme, the notifications and the chat folders, and read chat IDs and window titles. Telegram 7.6 has no setting to take the permission back.\n\nIf you do not want this, choose Cancel here. The other commands of the add-on do not need it."
+msgstr "此命令使用 Telegram Desktop 的命令行界面。Telegram 会询问一次是否允许其他程序控制它。\n\n1. 选择“继续”后，Telegram 会显示名为 Local automation 的对话框。\n2. 按 Tab 直到听见 Enable（启用），再按 Enter。其他按钮是 Cancel（取消）和 Not sure（不确定）。按钮顺序每次都不同，请听清楚再按。\n3. Telegram 会再确认一次，请再次选择 Enable。\n4. 再执行一次命令。\n\n请在同意以下内容时才允许：之后任何以您的用户账户运行的程序都能控制 Telegram，不只是本附加组件。程序可以更改代理、主题、通知和聊天文件夹，并读取聊天 ID 和窗口标题。Telegram 7.6 没有提供撤销这项授权的设置。\n\n如果不希望如此，请在此选择“取消”。附加组件的其他命令不需要这项授权。"
+
+msgid "Allow the add-on to control Telegram"
+msgstr "允许附加组件控制 Telegram"
+
+msgid "C&ontinue"
+msgstr "继续(&O)"
+
+msgid "Telegram control"
+msgstr "控制 Telegram"
+
+msgid "Choose a command"
+msgstr "选择命令"
+
+msgid "Turn notifications on or off"
+msgstr "开启或关闭通知"
+
+msgid "State of notifications"
+msgstr "通知状态"
+
+msgid "State of the connection"
+msgstr "连接状态"
+
+msgid "Turn the proxy on or off"
+msgstr "开启或关闭代理"
+
+msgid "Switch to the next proxy"
+msgstr "切换到下一个代理"
+
+msgid "Use the proxy settings of the system"
+msgstr "使用系统代理设置"
+
+msgid "Proxies..."
+msgstr "代理..."
+
+msgid "Current theme"
+msgstr "当前主题"
+
+msgid "Apply a theme from a file..."
+msgstr "从文件应用主题..."
+
+msgid "Return to the default theme"
+msgstr "恢复默认主题"
+
+msgid "Chat folders..."
+msgstr "聊天文件夹..."
+
+msgid "Check for updates of Telegram"
+msgstr "检查 Telegram 更新"
+
+msgid "Open Telegram's settings"
+msgstr "打开 Telegram 设置"
+
+msgid "How to allow these commands..."
+msgstr "如何允许这些命令..."
+
+msgid "Notifications on"
+msgstr "通知已开启"
+
+msgid "Notifications off"
+msgstr "通知已关闭"
+
+msgid "Notifications: {notifications}. Sound: {sound}. Flashing taskbar button: {flash}"
+msgstr "桌面通知：{notifications}。声音：{sound}。任务栏图标闪烁：{flash}"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Connecting"
+msgstr "正在连接"
+
+msgid "Waiting to connect again"
+msgstr "正在等待重新连接"
+
+msgid "Not connected"
+msgstr "未连接"
+
+msgid "Proxy settings of the system"
+msgstr "系统代理设置"
+
+msgid "Proxy on"
+msgstr "代理已开启"
+
+msgid "Proxy off"
+msgstr "代理已关闭"
+
+msgid "not tested"
+msgstr "未经测试"
+
+msgid "unavailable"
+msgstr "不可用"
+
+msgid "available, {time} ms"
+msgstr "可用，延迟：{time} 毫秒"
+
+msgid "{proxy}, selected"
+msgstr "{proxy}，已选择"
+
+msgid "Check all proxies"
+msgstr "检查所有代理"
+
+msgid "Add a proxy..."
+msgstr "添加代理..."
+
+msgid "Proxies"
+msgstr "代理"
+
+msgid "Use this proxy"
+msgstr "使用此代理"
+
+msgid "Check this proxy"
+msgstr "检查此代理"
+
+msgid "Remove this proxy"
+msgstr "删除此代理"
+
+msgid "Checking proxies"
+msgstr "正在检查代理"
+
+msgid "Proxy saved. To use it, choose it in the list of proxies"
+msgstr "代理已保存。要使用它，请在代理列表中选择"
+
+msgid "This proxy is already saved"
+msgstr "此代理已在列表中"
+
+msgid "Proxy link, starting with https://t.me/ or tg://"
+msgstr "代理链接，以 https://t.me/ 或 tg:// 开头"
+
+msgid "Remove {proxy} from Telegram?"
+msgstr "要从 Telegram 删除 {proxy} 吗？"
+
+msgid "Proxy removed"
+msgstr "代理已删除"
+
+msgid "cloud theme"
+msgstr "云主题"
+
+msgid "default"
+msgstr "默认"
+
+msgid "Theme: {name}. Night mode: {state}"
+msgstr "主题：{name}。夜间模式：{state}"
+
+msgid "Telegram themes"
+msgstr "Telegram 主题"
+
+msgid "Apply a theme"
+msgstr "应用主题"
+
+msgid "Theme applied: {name}"
+msgstr "已应用主题：{name}"
+
+msgid "Default theme restored"
+msgstr "已恢复默认主题"
+
+msgid "An update is ready. Restart Telegram to install it"
+msgstr "新版已准备就绪，请重启 Telegram 以安装"
+
+msgid "Telegram is up to date"
+msgstr "已更新至最新版"
+
+msgid "Telegram is downloading an update"
+msgstr "Telegram 正在下载更新"
+
+msgid "Unable to open the settings. They are also in Telegram's main menu"
+msgstr "无法打开设置。也可以从 Telegram 的主菜单打开"
+
+msgid "Chat folders"
+msgstr "聊天文件夹"
+
+msgid "Choose an account by its folders"
+msgstr "按文件夹选择账号"
+
+msgid "Account {number}: {folders}"
+msgstr "账号 {number}：{folders}"
+
+msgid "no folders"
+msgstr "没有文件夹"
+
+msgid "Limits of this account"
+msgstr "此账号的上限"
+
+msgid "Choose a folder"
+msgstr "选择文件夹"
+
+msgid "Contents..."
+msgstr "内容..."
+
+msgid "Rename..."
+msgstr "重命名..."
+
+msgid "Change the icon..."
+msgstr "更改图标..."
+
+msgid "Change the color..."
+msgstr "更改颜色..."
+
+msgid "Move..."
+msgstr "移动..."
+
+msgid "There are no other folders"
+msgstr "没有其他文件夹"
+
+msgid "none"
+msgstr "无"
+
+msgid "Kinds of chats included: {kinds}"
+msgstr "包含的聊天类型：{kinds}"
+
+msgid "Kinds of chats left out: {kinds}"
+msgstr "排除的聊天类型：{kinds}"
+
+msgid "Chats added one by one: {count}"
+msgstr "单独包含的聊天：{count}"
+
+msgid "Chats left out one by one: {count}"
+msgstr "单独排除的聊天：{count}"
+
+msgid "Pinned chats: {count}"
+msgstr "已置顶聊天：{count}"
+
+msgid "This is a shared folder"
+msgstr "这是共享文件夹"
+
+msgid "Folder changed"
+msgstr "文件夹已更改"
+
+msgid "New name, up to 12 characters"
+msgstr "新名称，最多 12 个字符"
+
+msgid "Choose an icon"
+msgstr "选择一个图标"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Choose a color. Colors need Telegram Premium"
+msgstr "选择颜色。更改颜色需要 Telegram 高级版"
+
+msgid "No color"
+msgstr "无颜色"
+
+msgid "Folder moved"
+msgstr "文件夹已移动"
+
+msgid "Before {folder}"
+msgstr "在 {folder} 之前"
+
+msgid "At the end"
+msgstr "在最后"
+
+msgid "Move {folder}"
+msgstr "移动 {folder}"
+
+msgid "Up to {folders} folders, with up to {chats} chats in each"
+msgstr "最多 {folders} 个文件夹，每个最多 {chats} 个聊天"

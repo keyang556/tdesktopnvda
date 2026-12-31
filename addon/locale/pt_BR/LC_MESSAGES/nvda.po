@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/pt-br/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "Lista de conversação não encontrada"
 
 msgid "Chat list is empty"
 msgstr "A lista de conversação está vazia"
-
-msgid "Answer the incoming call"
-msgstr "Aceitar chamada"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "Pressionar o botão \"Ativar/desativar microfone\""
-
-msgid "Turn the camera on or off during a call"
-msgstr "Pressionar o botão \"Activar/desactivar câmera"
 
 msgid "Read the original message of the current reply"
 msgstr "Anunciar a mensagem original, a mensagem que foi respondida"
@@ -92,3 +85,105 @@ msgstr "Depois do nome da conversa"
 
 msgid "Do not speak chat type"
 msgstr "Não falar o tipo de conversa"
+
+msgid "Main menu"
+msgstr "Menu principal"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Record voice message"
+msgstr "Gravar Mensagem de Voz"
+
+msgid "Main menu is not available"
+msgstr "Menu de navegação indisponível"
+
+msgid "Downloading"
+msgstr "Baixando"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "Ativar a leitura automática de novas mensagens na conversa atual"
+
+msgid "Open main menu"
+msgstr "Abrir menu de navegação"
+
+msgid "contacts"
+msgstr "Contatos"
+
+msgid "non-contacts"
+msgstr "Não Contatos"
+
+msgid "groups"
+msgstr "Grupos"
+
+msgid "channels"
+msgstr "Canais"
+
+msgid "read chats"
+msgstr "Lido"
+
+msgid "muted chats"
+msgstr "Silenciados"
+
+msgid "archived chats"
+msgstr "Arquivados"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "O link do proxy é inválido"
+
+msgid "Telegram could not check for updates"
+msgstr "Verificação de atualização falhou"
+
+msgid "C&ontinue"
+msgstr "Continuar"
+
+msgid "Use the proxy settings of the system"
+msgstr "Configurações de proxy do sistema"
+
+msgid "Proxies..."
+msgstr "Configurações de proxy..."
+
+msgid "Chat folders..."
+msgstr "Pastas de Chat..."
+
+msgid "Check for updates of Telegram"
+msgstr "Buscar atualizações"
+
+msgid "Connecting"
+msgstr "Conectando"
+
+msgid "not tested"
+msgstr "não testado"
+
+msgid "unavailable"
+msgstr "não disponível"
+
+msgid "available, {time} ms"
+msgstr "disponível (ping: {time}ms)"
+
+msgid "Add a proxy..."
+msgstr "Adicionar proxy..."
+
+msgid "Proxies"
+msgstr "Configurações de proxy"
+
+msgid "This proxy is already saved"
+msgstr "O proxy já está na lista"
+
+msgid "default"
+msgstr "Padrão"
+
+msgid "Apply a theme"
+msgstr "Aplicar este tema"
+
+msgid "Telegram is up to date"
+msgstr "Versão mais recente já instalada"
+
+msgid "Chat folders"
+msgstr "Pastas de Chat"
+
+msgid "Rename..."
+msgstr "Renomear..."
+
+msgid "Choose an icon"
+msgstr "Escolha um ícone"
