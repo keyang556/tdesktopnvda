@@ -25,7 +25,6 @@ jobs:
       - name: building addon
         run: uv run scons && uv run scons pot
       - name: "Upload Add-on"
-        if: github.event_name == 'release' || github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: packaged_addon
@@ -34,7 +33,6 @@ jobs:
           archive: false
           retention-days: 1
       - name: Upload Translation
-        if: github.event_name == 'release' || github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: translation_template
