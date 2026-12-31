@@ -23,7 +23,7 @@ Telegram 电脑版 NVDA 无障碍附加组件适用于 Windows 版 Telegram Desk
 * `Alt+S` 切换语音消息的播放速度并读出新的速度，`Alt+E` 关闭音频播放器，焦点都会留在原处。
 * 加入 UnigramPlus 对消息和聊天列表的朗读调整，每一项都有各自的设置。省略聊天列表内容的项目默认关闭。
 * `Alt+N` 可拒接来电或挂断通话，在 Telegram 主窗口中也能使用，并用 Telegram 自己的措辞报出所执行的操作。Telegram Desktop 从 7.6 开始为其他通话功能提供官方快捷键，因此附加组件不再提供：`Enter` 接听、`Ctrl+Shift+I` 开关麦克风、`Ctrl+Shift+O` 开关摄像头。
-* `Alt+C` 会列出通过 Telegram 官方命令行界面控制 Telegram 的命令，包括通知、连接、代理、主题、聊天文件夹和更新。第一次使用时，附加组件会引导你完成 Telegram 要求的授权。
+* `NVDA+Alt+C` 会列出通过 Telegram 官方命令行界面控制 Telegram 的命令，包括通知、连接、代理、主题、聊天文件夹和更新。第一次使用时，附加组件会引导你完成 Telegram 要求的授权。
 * `NVDA+Alt+V` 会打开只读窗口，显示 Telegram Desktop 和本附加组件的版本，以及 Telegram 的屏幕阅读器模式是否启用，与 UnigramPlus 相同。按 `Escape` 可关闭窗口。
 * 所有命令都会列在 NVDA 的“输入手势”对话框中，归类于“Telegram Desktop Accessibility”，因此可以自行更改或移除默认快捷键。在 Telegram 以外的程序中，按键会原样传给该程序。
 * 主菜单的结构性控件（例如个人资料和账号）、未命名的输入栏控件，以及顶栏的建议项，都会获得可用的无障碍标签。Telegram 已提供的真实名称始终保留。
@@ -33,7 +33,7 @@ Telegram 电脑版 NVDA 无障碍附加组件适用于 Windows 版 Telegram Desk
 
 ## 使用方法
 
-安装附加组件并按提示重新启动 NVDA 后，即可在 Telegram 主窗口使用这些快捷键，无需额外配置。只有 `Alt+C` 的命令需要 Telegram 的授权，请参阅“从附加组件控制 Telegram”。
+安装附加组件并按提示重新启动 NVDA 后，即可在 Telegram 主窗口使用这些快捷键，无需额外配置。只有 `NVDA+Alt+C` 的命令需要 Telegram 的授权，请参阅“从附加组件控制 Telegram”。
 
 要选择回复的朗读方式，请打开“NVDA 菜单”>“首选项”>“设置”，选择“Telegram 电脑版无障碍支持”类别，再从“回复的朗读方式”中选择。以 Alice 用“Sounds good”回复 Bob 的“Meet at 10:30?”为例：
 
@@ -78,7 +78,7 @@ Telegram 电脑版 NVDA 无障碍附加组件适用于 Windows 版 Telegram Desk
 
 ## 从附加组件控制 Telegram
 
-Telegram Desktop 7.6 加入了官方命令行界面（CLI），让其他程序可以控制正在运行的 Telegram。附加组件整合了其中日常用得到的所有功能，不需要打开命令提示符。在 Telegram 中按 `Alt+C`，再从列表中选择：
+Telegram Desktop 7.6 加入了官方命令行界面（CLI），让其他程序可以控制正在运行的 Telegram。附加组件整合了其中日常用得到的所有功能，不需要打开命令提示符。在 Telegram 中按 `NVDA+Alt+C`，再从列表中选择：
 
 | 命令 | 作用 |
 |---|---|
@@ -134,7 +134,7 @@ Telegram 有意打乱按钮的顺序，确保只有用户本人能按下，因�
 | 快捷键 | 提供者 | 功能 |
 |---|---|---|
 | **Alt+M** | 附加组件 | 打开主菜单 |
-| **Alt+C** | 附加组件 | 打开 Telegram 控制命令列表 |
+| **NVDA+Alt+C** | 附加组件 | 打开 Telegram 控制命令列表 |
 | **NVDA+Alt+V** | 附加组件 | 在只读窗口中打开 Telegram Desktop 和附加组件的版本，以及 Telegram 屏幕阅读器模式的状态 |
 | **Shift+问号** | Telegram Desktop | 在文本输入框以外，显示 Telegram 自己的“快捷键与手势”列表 |
 | **Ctrl+W / Ctrl+F4** | Telegram Desktop | 关闭窗口；如果 Telegram 设置为保留在系统托盘，主窗口会最小化到系统托盘 |
@@ -344,7 +344,7 @@ Telegram Desktop 修补后的 Qt 无障碍提供程序会通过 UIA 公开 RTTI 
 
 Telegram 的通话面板把每个控件都创建为 `Ui::CallButton`，从左到右依次是共享屏幕、摄像头、取消或拒接、接听或挂断、麦克风、添加成员。其中只有摄像头和麦克风带有设备选择的角落按钮，因此附加组件通过该角落按钮识别这两者，拒接和挂断按钮则按它们在这一排中的位置识别。查找控件时完全不读取翻译后的名称；只有在报出操作时才读取名称，因为每个按钮的名称就是按下后会执行的操作。
 
-`Alt+C` 的命令会用对应的选项运行 Telegram 自己的程序，例如 `--proxy list --json`。该进程会将命令交给正在运行的 Telegram，并以 JSON 输出响应。响应和错误都使用固定的英文用语，因此不涉及任何翻译文字。附加组件会在后台运行，一次只运行一个命令，而且只用于 Telegram 7.6 或更高版本，因为较旧的版本不认识这些选项。附加组件会读取正在运行的 Telegram 的命令行，以指定相同的数据文件夹。含有密码的代理链接和文件夹的更改都通过管道发送，其他程序无法从命令行读取。更改文件夹时会附上所依据的修订版本，如果文件夹在这之后已更改，Telegram 会拒绝。代码位于 `globalPlugins/_telegramCli.py`。
+`NVDA+Alt+C` 的命令会用对应的选项运行 Telegram 自己的程序，例如 `--proxy list --json`。该进程会将命令交给正在运行的 Telegram，并以 JSON 输出响应。响应和错误都使用固定的英文用语，因此不涉及任何翻译文字。附加组件会在后台运行，一次只运行一个命令，而且只用于 Telegram 7.6 或更高版本，因为较旧的版本不认识这些选项。附加组件会读取正在运行的 Telegram 的命令行，以指定相同的数据文件夹。含有密码的代理链接和文件夹的更改都通过管道发送，其他程序无法从命令行读取。更改文件夹时会附上所依据的修订版本，如果文件夹在这之后已更改，Telegram 会拒绝。代码位于 `globalPlugins/_telegramCli.py`。
 
 Telegram 为消息的每个部分各提供一个单元格，例如发送者、被回复的消息、文字和时间。从 Telegram Desktop 7.5.4 开始，每个单元格都有固定的标识符，通过 UIA 的 AutomationId 公开，单元格的名称则是该部分的内容。附加组件只凭 `reply` 单元格识别回复，因此任何界面语言都能找到回复，消息内容、发送者名称或转发来源中的冒号也不会被误认为回复。Telegram 将这个单元格表述为“In reply to {name}: {text}”，没有为名称单独提供单元格，因此以第一个冒号作为名称的结尾：如果名称本身含有冒号，名称会在该处被截断，其余部分会当作原消息的一部分读出。如果翻译没有冒号，类似 Unigram 的方式会保留 Telegram 的读法。类似 LINE MR 的方式会把原消息放在以 `delivery` 单元格内容开头的那一行之前。对于 `左方向键`，附加组件内置了 Telegram 各语言对这句话的翻译，因此只读出名称和内容；如果遇到未知的翻译，则读出整个单元格。无论哪种情况，原消息都不会有任何遗漏。
 

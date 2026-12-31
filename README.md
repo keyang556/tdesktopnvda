@@ -23,7 +23,7 @@ Telegram Desktop Accessibility is an add-on for Telegram Desktop, for NVDA on Wi
 * `Alt+S` switches the playback speed of a voice message and reports the new speed, and `Alt+E` closes the audio player. Focus stays where it is.
 * The reading adjustments of UnigramPlus for messages and the chat list are available, each with its own setting. Those that leave something out of the chat list are off by default.
 * `Alt+N` declines a call or hangs up, also while the main Telegram window is in front, and reports the action in Telegram's own wording. Since version 7.6, Telegram Desktop has its own shortcuts for the other call functions, so the add-on no longer has any: `Enter` answers, `Ctrl+Shift+I` mutes or unmutes the microphone, and `Ctrl+Shift+O` turns the camera on or off.
-* `Alt+C` lists commands that control Telegram through its official command line interface: notifications, connection, proxies, themes, chat folders and updates. The add-on guides you through the permission that Telegram asks for the first time.
+* `NVDA+Alt+C` lists commands that control Telegram through its official command line interface: notifications, connection, proxies, themes, chat folders and updates. The add-on guides you through the permission that Telegram asks for the first time.
 * `NVDA+Alt+V` opens a read-only window with the versions of Telegram Desktop and this add-on, and whether Telegram's screen reader mode is enabled, as in UnigramPlus. `Escape` closes it.
 * Every command is listed in NVDA's Input Gestures dialog under "Telegram Desktop Accessibility", so any default shortcut can be reassigned or removed. Outside Telegram the assigned keystroke reaches the application unchanged.
 * Structural main-menu controls such as Profile and Accounts, unnamed composer controls, and the top-bar suggestion receive useful accessible labels. A real name supplied by Telegram is always preserved.
@@ -33,7 +33,7 @@ Telegram Desktop Accessibility is an add-on for Telegram Desktop, for NVDA on Wi
 
 ## Usage
 
-Install the add-on, restart NVDA when prompted, and use the add-on shortcuts from the main Telegram window. No configuration is required. Only the commands of `Alt+C` need a permission from Telegram, which is explained under [Controlling Telegram From the Add-on](#controlling-telegram-from-the-add-on).
+Install the add-on, restart NVDA when prompted, and use the add-on shortcuts from the main Telegram window. No configuration is required. Only the commands of `NVDA+Alt+C` need a permission from Telegram, which is explained under [Controlling Telegram From the Add-on](#controlling-telegram-from-the-add-on).
 
 To choose how replies are read, open NVDA menu > Preferences > Settings, choose the "Telegram Desktop Accessibility" category, and pick one of these under "Read replies". For Alice answering Bob's "Meet at 10:30?" with "Sounds good", they read:
 
@@ -77,7 +77,7 @@ To use different keys, open NVDA menu > Preferences > Input Gestures, expand the
 
 ## Controlling Telegram From the Add-on
 
-Telegram Desktop 7.6 has a command line interface, which lets other programs control the Telegram that is running. The add-on offers all of it that is useful in daily use, without a command prompt. Press `Alt+C` in Telegram, and choose from the list:
+Telegram Desktop 7.6 has a command line interface, which lets other programs control the Telegram that is running. The add-on offers all of it that is useful in daily use, without a command prompt. Press `NVDA+Alt+C` in Telegram, and choose from the list:
 
 | Command | What it does |
 |---|---|
@@ -133,7 +133,7 @@ The other options of Telegram's command line are not in the list: `--quit` is `C
 | Shortcut | Provided by | Function |
 |---|---|---|
 | **Alt+M** | Add-on | Open the main menu |
-| **Alt+C** | Add-on | Open the list of Telegram control commands |
+| **NVDA+Alt+C** | Add-on | Open the list of Telegram control commands |
 | **NVDA+Alt+V** | Add-on | Open the versions of Telegram Desktop and the add-on, and the state of Telegram's screen reader mode, in a read-only window |
 | **Shift+Question Mark** | Telegram Desktop | Show Telegram's own list of shortcuts, outside text fields |
 | **Ctrl+W / Ctrl+F4** | Telegram Desktop | Close the window; the main window goes to the system tray when Telegram is set to stay there |
@@ -343,7 +343,7 @@ Telegram Desktop's patched Qt accessibility provider exposes RTTI-based UIA clas
 
 Telegram's call panel builds every control as a `Ui::CallButton`, laid out as screen sharing, camera, cancel or decline, answer or hang up, microphone, add people. Only the camera and the microphone carry a device-selection corner button, so the add-on recognizes those two by that corner button and the buttons to decline and to hang up by their place in the row. No translated name is read to find a control; a name is only read back to report the action, because each button is named after what pressing it does.
 
-The commands of `Alt+C` run Telegram's own program with the option for the command, such as `--proxy list --json`. That process passes the command to the running Telegram and prints its answer as JSON. Answers and errors have fixed English words, so no translated text is involved. The add-on runs it in the background, one command at a time, and only for Telegram 7.6 or later, because an earlier version would not know the options. It reads the command line of the running Telegram to name the same data folder. Proxy links, which hold passwords, and changes of folders go through a pipe, so that other programs cannot read them from the command line. A change of folders names the revision it was based on, so Telegram refuses it when the folders have changed since. The code is in `globalPlugins/_telegramCli.py`.
+The commands of `NVDA+Alt+C` run Telegram's own program with the option for the command, such as `--proxy list --json`. That process passes the command to the running Telegram and prints its answer as JSON. Answers and errors have fixed English words, so no translated text is involved. The add-on runs it in the background, one command at a time, and only for Telegram 7.6 or later, because an earlier version would not know the options. It reads the command line of the running Telegram to name the same data folder. Proxy links, which hold passwords, and changes of folders go through a pipe, so that other programs cannot read them from the command line. A change of folders names the revision it was based on, so Telegram refuses it when the folders have changed since. The code is in `globalPlugins/_telegramCli.py`.
 
 Telegram gives each part of a message a cell of its own, such as the sender, the message replied to, the text and the time. Since Telegram Desktop 7.5.4 every cell carries a fixed identifier, exposed as its UIA AutomationId, and holds the text of its part as its name. The add-on finds a reply by its `reply` cell alone, so replies are recognised in every display language, and a colon in a message, a sender's name or a forward source is never taken for a reply. Telegram words that cell as "In reply to {name}: {text}" and has no separate cell for the name, so the name is taken to end at the first colon: a name that has a colon itself is cut there, with the rest of it read as part of the original message. Where a translation has no colon, reading like Unigram keeps Telegram's reading. When reading like LINE MR, the original message goes before the line that opens with the text of the `delivery` cell. For `Left Arrow`, the add-on knows Telegram's translations of that wording and leaves out all but the name and the text. In a language whose wording it does not know, it reads the whole cell. Either way, no part of the original message is lost.
 

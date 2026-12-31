@@ -449,7 +449,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		description=_(
 			"Control Telegram's notifications, connection, proxies, theme, chat folders and updates"
 		),
-		gesture="kb:alt+c",
+		gesture="kb:NVDA+alt+c",
 	)
 	def script_showCliMenu(self, gesture: "inputCore.InputGesture") -> None:
 		_runCliCommand(_cliModule.showMenu, gesture)

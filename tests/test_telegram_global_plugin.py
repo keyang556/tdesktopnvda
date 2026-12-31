@@ -326,7 +326,7 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		self.assertEqual(self.module.GlobalPlugin.script_focusChatList.gestures, ["kb:alt+1"])
 		self.assertEqual(self.module.GlobalPlugin.script_openMainMenu.gestures, ["kb:alt+m"])
 		self.assertEqual(self.module.GlobalPlugin.script_endCall.gestures, ["kb:alt+n"])
-		self.assertEqual(self.module.GlobalPlugin.script_showCliMenu.gestures, ["kb:alt+c"])
+		self.assertEqual(self.module.GlobalPlugin.script_showCliMenu.gestures, ["kb:NVDA+alt+c"])
 
 	def test_leaves_the_call_shortcuts_of_telegram_to_telegram(self):
 		for name in ("answerCall", "toggleCallMicrophone", "toggleCallCamera"):
