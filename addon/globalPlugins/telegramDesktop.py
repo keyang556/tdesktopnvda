@@ -305,6 +305,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	def terminate(self) -> None:
 		_telegramModule.stopWatchingMessages()
+		_cliModule.stop()
 		try:
 			NVDASettingsDialog.categoryClasses.remove(TelegramSettingsPanel)
 		except ValueError:

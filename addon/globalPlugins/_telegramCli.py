@@ -69,6 +69,7 @@ _REPLY_DELAY = 200
 # This module's own errors, in the place of those from Telegram.
 _CANNOT_START = "cannot start"
 _NO_ANSWER = "No control response."
+_CANNOT_CONNECT = "Could not connect to running Telegram."
 _AUTOMATION_DISABLED = "local automation is disabled"
 
 _WORKDIR_OPTIONS = ("--workdir", "-workdir")
@@ -125,12 +126,23 @@ class Telegram(NamedTuple):
 
 
 class _Session:
-	"""What this module remembers while NVDA runs."""
+	"""What this module remembers until its plug-in ends.
 
+	Reloading the module makes a new one, so what is still on its way keeps the
+	one that it began with.
+	"""
+
+	#: Whether the plug-in has ended, so that nothing more may happen.
+	stopped = False
 	#: Whether a command is waiting for Telegram's answer.
 	waiting = False
 	#: The dialog of this module that is open.
 	dialog: Any | None = None
+
+
+def stop() -> None:
+	"""Drop the answers and dialogs that are still to come, as the plug-in ends."""
+	_Session.stopped = True
 
 
 # Running Telegram's program
@@ -253,9 +265,11 @@ def _failure(error: str) -> _Reply:
 
 def _execute(telegram: Telegram, arguments: Sequence[str], text: str | None, timeout: int) -> _Reply:
 	"""Run Telegram's program with *arguments* and return the answer. This blocks."""
-	command = [telegram.path, *arguments, "--json"]
-	# Without the folder, Telegram looks for one that uses the usual folder.
-	command += _workdirArguments(_commandLine(telegram.processID)) or []
+	workdir = _workdirArguments(_commandLine(telegram.processID))
+	if workdir is None:
+		# Without the folder, the command would go to whichever Telegram uses the usual one.
+		return _failure(_CANNOT_CONNECT)
+	command = [telegram.path, *arguments, "--json", *workdir]
 	try:
 		result = subprocess.run(
 			command,
@@ -307,12 +321,15 @@ def _send(
 		# Translators: Reported when a command for Telegram is used before the one before it is done.
 		ui.message(_("Still waiting for Telegram"))
 		return
-	_Session.waiting = True
+	session = _Session
+	session.waiting = True
 	if progress is not None:
 		core.callLater(_REPLY_DELAY, ui.message, progress)
 
 	def finish(reply: _Reply) -> None:
-		_Session.waiting = False
+		session.waiting = False
+		if session.stopped:
+			return
 		if reply["ok"]:
 			onReply(reply)
 		elif onError is not None:
@@ -354,7 +371,7 @@ def _errorMessage(error: str) -> str:
 	if error == _CANNOT_START:
 		# Translators: Reported when Telegram's program cannot be run, as in some kinds of packages.
 		return _("This installation of Telegram cannot be controlled from the add-on")
-	if error == "Could not connect to running Telegram.":
+	if error == _CANNOT_CONNECT:
 		# Translators: Reported when the running Telegram cannot be reached.
 		return _("Telegram cannot be reached. It may use a data folder of its own")
 	if error == _NO_ANSWER:
@@ -418,26 +435,29 @@ def _showDialog(create: Callable[[Any], Any], onAccept: Callable[[Any], None]) -
 	*create* makes the dialog with the given parent window. The callback runs when
 	the dialog has gone, so that it can show another one.
 	"""
+	session = _Session
 
 	def run() -> None:
 		import gui
 
-		if _Session.dialog is not None:
-			_Session.dialog.Raise()
+		if session.stopped:
+			return
+		if session.dialog is not None:
+			session.dialog.Raise()
 			return
 		gui.mainFrame.prePopup()
 		try:
 			dialog = create(gui.mainFrame)
-			_Session.dialog = dialog
+			session.dialog = dialog
 			try:
 				accepted = dialog.ShowModal() in (wx.ID_OK, wx.ID_YES)
 				value = _dialogValue(dialog) if accepted else None
 			finally:
-				_Session.dialog = None
+				session.dialog = None
 				dialog.Destroy()
 		finally:
 			gui.mainFrame.postPopup()
-		if accepted:
+		if accepted and not session.stopped:
 			onAccept(value)
 
 	wx.CallAfter(run)

@@ -269,6 +269,20 @@ class TelegramCliTests(unittest.TestCase):
 		self.assertEqual(self.calls(), [[["--notifications", "toggle", "--json", "--workdir", "/data"], ""]])
 		self.assertEqual(self.messages, ["Notifications on"])
 
+	def test_sends_nothing_when_the_data_folder_is_not_known(self):
+		# Without the folder, the command could change another Telegram that is running.
+		for commandLine in (None, ["Telegram", "-workdir", "data"]):
+			with self.subTest(commandLine=commandLine):
+				self.messages.clear()
+				self.commandLine = commandLine
+				self.answer({"ok": True, "enabled": True, "sound": True, "flash": False, "changed": True})
+				self.module.toggleNotifications(self.telegram)
+				self.wait()
+				self.assertEqual(self.calls(), [])
+				self.assertEqual(
+					self.messages, ["Telegram cannot be reached. It may use a data folder of its own"]
+				)
+
 	def test_reports_problems_in_the_users_language(self):
 		for error, message in (
 			(
@@ -306,6 +320,49 @@ class TelegramCliTests(unittest.TestCase):
 		self.wait()
 		self.assertEqual(self.messages, ["Still waiting for Telegram", "Notifications off"])
 		self.assertEqual(len(self.calls()), 1)
+
+	def test_an_answer_after_the_end_does_nothing(self):
+		# With several accounts, each answer leads to another command and then to a dialog.
+		self.answer({"ok": False, "error": "ACCOUNT_REQUIRED", "accounts": ["7", "8"]}, self.FOLDERS)
+		self.choose("Chat folders...")
+		self.module.showMenu(self.telegram)
+		self.module.stop()
+		# NVDA reloads this module when it reloads its plug-ins.
+		self.module.__spec__.loader.exec_module(self.module)
+		for thread in self.module.threading.enumerate():
+			if thread.name == "telegramCli":
+				thread.join(30)
+		self.wait()
+		self.assertEqual(len(self.calls()), 1)
+		self.assertEqual(len(self.dialogs), 1)
+		self.assertEqual(self.messages, [])
+
+		self.module._commandLine = lambda processID: self.commandLine
+		self.answer({"ok": True, "enabled": True, "sound": True, "flash": True, "changed": True})
+		self.module.toggleNotifications(self.telegram)
+		self.wait()
+		self.assertEqual(self.messages, ["Notifications on"])
+
+	def test_a_dialog_still_to_be_shown_at_the_end_is_not(self):
+		queued = []
+		self.module.wx.CallAfter = lambda function, *args: queued.append(function)
+		self.module.showMenu(self.telegram)
+		self.module.stop()
+		queued.pop()()
+		self.assertEqual(self.dialogs, [])
+
+	def test_a_dialog_open_at_the_end_does_nothing_more(self):
+		self.choose("Turn notifications on or off")
+		show = self.module.wx.SingleChoiceDialog.ShowModal
+
+		def showAndStop(dialog):
+			self.module.stop()
+			return show(dialog)
+
+		self.module.wx.SingleChoiceDialog.ShowModal = showAndStop
+		self.module.showMenu(self.telegram)
+		self.wait()
+		self.assertEqual(self.calls(), [])
 
 	# The permission
 

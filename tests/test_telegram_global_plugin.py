@@ -200,6 +200,7 @@ def _loadGlobalPluginModule():
 
 	cliModule = types.ModuleType("qualifiedTelegramCli")
 	cliModule.calls = []
+	cliModule.stop = lambda: cliModule.calls.append("stop")
 	cliModule.Telegram = lambda path, processID, version: (path, processID, version)
 	cliModule.isSupported = lambda version: version.startswith("7.6")
 	for name in _CLI_COMMANDS.values():
@@ -497,6 +498,10 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		self.assertIs(telegram.watching, self.module._telegramIsInForeground)
 		plugin.terminate()
 		self.assertIsNone(telegram.watching)
+
+	def test_commands_on_their_way_end_with_the_plugin(self):
+		self.module.GlobalPlugin().terminate()
+		self.assertEqual(self.module._testCliModule.calls, ["stop"])
 
 	def _fillSettings(self):
 		section = self.module._testConfig.conf["telegramDesktop"]
