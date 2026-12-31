@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/cs/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "Seznam konverzací nenalezen"
 
 msgid "Chat list is empty"
 msgstr "Seznam konverzací je prázdný"
-
-msgid "Answer the incoming call"
-msgstr "Přijmout hovor"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "Stisknout tlačítko \"Zesílit/Ztlumit mikrofon\""
-
-msgid "Turn the camera on or off during a call"
-msgstr "Stisknout tlačítko \"Povolit/Zakázat kameru\""
 
 msgid "Read the original message of the current reply"
 msgstr "Oznámit původní zprávu, na kterou bylo odpovězeno"
@@ -92,3 +85,108 @@ msgstr "Za názvem konverzace"
 
 msgid "Do not speak chat type"
 msgstr "Nevyslovovat typ konverzace"
+
+msgid "Main menu"
+msgstr "Hlavní menu"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Record voice message"
+msgstr "Nahrávat hlasové zprávy"
+
+msgid "Main menu is not available"
+msgstr "Navigační nabídka není k dispozici"
+
+msgid "Downloading"
+msgstr "Stahování"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "Zapnout automatické čtení nových zpráv v aktuální konverzaci"
+
+msgid "Open main menu"
+msgstr "Otevřít navigační nabídku"
+
+msgid "contacts"
+msgstr "Kontakty"
+
+msgid "non-contacts"
+msgstr "Nejsou kontakty"
+
+msgid "groups"
+msgstr "Skupiny"
+
+msgid "channels"
+msgstr "Kanály"
+
+msgid "bots"
+msgstr "Boti"
+
+msgid "read chats"
+msgstr "Přečtené"
+
+msgid "muted chats"
+msgstr "Ztlumené"
+
+msgid "archived chats"
+msgstr "Archivované"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "Odkaz na proxy je neplatný"
+
+msgid "Telegram could not check for updates"
+msgstr "Kontrola aktualizace selhala"
+
+msgid "C&ontinue"
+msgstr "Pokračovat"
+
+msgid "Use the proxy settings of the system"
+msgstr "Použít nastavení proxy systému"
+
+msgid "Proxies..."
+msgstr "Nastavení proxy..."
+
+msgid "Chat folders..."
+msgstr "Složky konverzací..."
+
+msgid "Check for updates of Telegram"
+msgstr "Zkontrolovat aktualizace"
+
+msgid "Connecting"
+msgstr "Připojuji"
+
+msgid "not tested"
+msgstr "netestováno"
+
+msgid "unavailable"
+msgstr "nedostupná"
+
+msgid "available, {time} ms"
+msgstr "dostupná (ping: {time} ms)"
+
+msgid "Add a proxy..."
+msgstr "Přidat proxy..."
+
+msgid "Proxies"
+msgstr "Nastavení proxy"
+
+msgid "This proxy is already saved"
+msgstr "Tento proxy je již v seznamu"
+
+msgid "default"
+msgstr "Výchozí"
+
+msgid "Apply a theme"
+msgstr "Použít tento motiv"
+
+msgid "Telegram is up to date"
+msgstr "Je nainstalována nejnovější verze"
+
+msgid "Chat folders"
+msgstr "Složky konverzací"
+
+msgid "Rename..."
+msgstr "Přejmenovat..."
+
+msgid "Choose an icon"
+msgstr "Zvolte ikonu"

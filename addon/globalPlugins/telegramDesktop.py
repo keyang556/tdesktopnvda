@@ -25,11 +25,13 @@ import addonHandler
 import api
 import config
 import globalPluginHandler
+import globalVars
 from gui import guiHelper
 from gui.settingsDialogs import NVDASettingsDialog, SettingsPanel
 from logHandler import log
 import scriptHandler
 from scriptHandler import script
+import ui
 import wx
 
 
@@ -52,6 +54,9 @@ _codeAddon: addonHandler.Addon = addonHandler.getCodeAddon()
 # appModules/telegram.py lookup that UnigramPlus or another add-on may win.
 _telegramModule: ModuleType = _codeAddon.loadModule("appModules.telegram")
 _telegramModule = importlib.reload(_telegramModule)
+# The commands that go through Telegram's own command line interface.
+_cliModule: ModuleType = _codeAddon.loadModule("globalPlugins._telegramCli")
+_cliModule = importlib.reload(_cliModule)
 
 #: The Input Gestures category these commands are grouped under.
 ADDON_SUMMARY: str = cast(str, _codeAddon.manifest["summary"])
@@ -128,6 +133,23 @@ def _passGestureToApplication(gesture: "inputCore.InputGesture") -> None:
 	except Exception:
 		# Only keyboard gestures can be sent on to the application.
 		log.debugWarning("Telegram command could not pass its gesture through", exc_info=True)
+
+
+def _runCliCommand(command: Callable[[object], None], gesture: "inputCore.InputGesture") -> None:
+	"""Run a command that uses the command line interface of the Telegram in front."""
+	if not _telegramIsInForeground():
+		_passGestureToApplication(gesture)
+		return
+	if globalVars.appArgs.secure:
+		# These commands run a program and open files, which NVDA must not do there.
+		return
+	version = _telegramModule._telegramVersion()
+	if not _cliModule.isSupported(version):
+		# Translators: Reported when a command needs a newer version of Telegram.
+		ui.message(_("This needs Telegram Desktop 7.6 or later"))
+		return
+	appModule = _foregroundObject().appModule
+	command(_cliModule.Telegram(str(appModule.appPath), appModule.processID, version))
 
 
 def _runNVDACommandInstead(plugin: object, gesture: "inputCore.InputGesture") -> None:
@@ -283,6 +305,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	def terminate(self) -> None:
 		_telegramModule.stopWatchingMessages()
+		_cliModule.stop()
 		try:
 			NVDASettingsDialog.categoryClasses.remove(TelegramSettingsPanel)
 		except ValueError:
@@ -423,15 +446,42 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		_telegramModule.showVersions(ADDON_SUMMARY, str(_codeAddon.manifest["version"]))
 
 	@script(
-		# Translators: The description of a command to accept an incoming Telegram call.
-		description=_("Answer the incoming call"),
-		gesture="kb:alt+y",
+		# Translators: The description of a command that lists what can be done in Telegram from outside it.
+		description=_(
+			"Control Telegram's notifications, connection, proxies, theme, chat folders and updates"
+		),
+		gesture="kb:NVDA+alt+c",
 	)
-	def script_answerCall(self, gesture: "inputCore.InputGesture") -> None:
-		if not _telegramIsInForeground():
-			_passGestureToApplication(gesture)
-			return
-		_telegramModule.answerCall()
+	def script_showCliMenu(self, gesture: "inputCore.InputGesture") -> None:
+		_runCliCommand(_cliModule.showMenu, gesture)
+
+	@script(
+		# Translators: The description of a command for the notifications of Telegram.
+		description=_("Turn Telegram's notifications on or off"),
+	)
+	def script_toggleNotifications(self, gesture: "inputCore.InputGesture") -> None:
+		_runCliCommand(_cliModule.toggleNotifications, gesture)
+
+	@script(
+		# Translators: The description of a command for the connection of Telegram.
+		description=_("Report the state of Telegram's connection"),
+	)
+	def script_reportConnection(self, gesture: "inputCore.InputGesture") -> None:
+		_runCliCommand(_cliModule.reportConnection, gesture)
+
+	@script(
+		# Translators: The description of a command for the proxy of Telegram.
+		description=_("Turn Telegram's proxy on or off"),
+	)
+	def script_toggleProxy(self, gesture: "inputCore.InputGesture") -> None:
+		_runCliCommand(_cliModule.toggleProxy, gesture)
+
+	@script(
+		# Translators: The description of a command for the proxies of Telegram.
+		description=_("Switch Telegram to its next proxy"),
+	)
+	def script_useNextProxy(self, gesture: "inputCore.InputGesture") -> None:
+		_runCliCommand(_cliModule.useNextProxy, gesture)
 
 	@script(
 		# Translators: The description of a command to hang up a Telegram call.
@@ -443,28 +493,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			_passGestureToApplication(gesture)
 			return
 		_telegramModule.endCall()
-
-	@script(
-		# Translators: The description of a command to toggle the microphone in a Telegram call.
-		description=_("Mute or unmute the microphone during a call"),
-		gesture="kb:alt+a",
-	)
-	def script_toggleCallMicrophone(self, gesture: "inputCore.InputGesture") -> None:
-		if not _telegramIsInForeground():
-			_passGestureToApplication(gesture)
-			return
-		_telegramModule.toggleCallMicrophone()
-
-	@script(
-		# Translators: The description of a command to toggle the camera in a Telegram call.
-		description=_("Turn the camera on or off during a call"),
-		gesture="kb:alt+v",
-	)
-	def script_toggleCallCamera(self, gesture: "inputCore.InputGesture") -> None:
-		if not _telegramIsInForeground():
-			_passGestureToApplication(gesture)
-			return
-		_telegramModule.toggleCallCamera()
 
 	@script(
 		# Translators: The description of a command to open the links in the focused Telegram message.

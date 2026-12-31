@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/sr/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "Lista ćaskanja nije pronađena"
 
 msgid "Chat list is empty"
 msgstr "Lista ćaskanja je prazna"
-
-msgid "Answer the incoming call"
-msgstr "Prihvati poziv"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "Pritisni \"Uključi/isključi mikrofon\" dugme"
-
-msgid "Turn the camera on or off during a call"
-msgstr "Pritisni \"Uključi/isključi kameru\" dugme"
 
 msgid "Read the original message of the current reply"
 msgstr "Najavi originalnu poruku, poruku na koju je odgovoreno"
@@ -92,3 +85,108 @@ msgstr "Posle imena za ćaskanje"
 
 msgid "Do not speak chat type"
 msgstr "Ne izgovaraj tip ćaskanja"
+
+msgid "Main menu"
+msgstr "Главни мени"
+
+msgid "Profile"
+msgstr "Профил"
+
+msgid "Record voice message"
+msgstr "Сними гласовну поруку"
+
+msgid "Main menu is not available"
+msgstr "Meni za navigaciju nedostupno"
+
+msgid "Downloading"
+msgstr "Преузимање"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "Omogući automatsko čitanje novih poruka u trenutnom ćaskanju"
+
+msgid "Open main menu"
+msgstr "Otvori meni za navigaciju"
+
+msgid "contacts"
+msgstr "Контакти"
+
+msgid "non-contacts"
+msgstr "Нису контакти"
+
+msgid "groups"
+msgstr "Групе"
+
+msgid "channels"
+msgstr "Канали"
+
+msgid "bots"
+msgstr "Ботови"
+
+msgid "read chats"
+msgstr "Прочитана"
+
+msgid "muted chats"
+msgstr "Без обавештења"
+
+msgid "archived chats"
+msgstr "Архивирана"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "Прокси веза није исправна"
+
+msgid "Telegram could not check for updates"
+msgstr "Провера ажурирања није успела"
+
+msgid "C&ontinue"
+msgstr "Настави"
+
+msgid "Use the proxy settings of the system"
+msgstr "Користи системска подешавања за прокси"
+
+msgid "Proxies..."
+msgstr "Подешавања проксија..."
+
+msgid "Chat folders..."
+msgstr "Фасцикле за ћаскања..."
+
+msgid "Check for updates of Telegram"
+msgstr "Провери ажурирања"
+
+msgid "Connecting"
+msgstr "Повезивање"
+
+msgid "not tested"
+msgstr "није тестирано"
+
+msgid "unavailable"
+msgstr "није доступно"
+
+msgid "available, {time} ms"
+msgstr "доступно (пинг: {time} мс)"
+
+msgid "Add a proxy..."
+msgstr "Додај прокси..."
+
+msgid "Proxies"
+msgstr "Подешавања проксија"
+
+msgid "This proxy is already saved"
+msgstr "Овај прокси се већ налази на списку"
+
+msgid "default"
+msgstr "Подразумевано"
+
+msgid "Apply a theme"
+msgstr "Примени ову тему"
+
+msgid "Telegram is up to date"
+msgstr "Инсталирана је најновија верзија"
+
+msgid "Chat folders"
+msgstr "Фасцикле за ћаскања"
+
+msgid "Rename..."
+msgstr "Преименуј..."
+
+msgid "Choose an icon"
+msgstr "Изаберите икону"

@@ -739,15 +739,14 @@ class TelegramLinuxTests(unittest.TestCase):
 		self.state.windows.append(window)
 		return window, row
 
-	def test_answers_a_call_in_the_window_in_front(self):
+	def test_declines_a_call_in_the_window_in_front(self):
 		window, row = self._callWindow()
 		self.state.foreground = window
-		self.module.answerCall()
-		self.press(row["answer"])
-		self.assertEqual(self.state.sent, ["space"])
-		self.assertEqual(self.messages, ["Accept"])
 		self.module.endCall()
-		self.assertEqual(row["decline"].focusRequests, 1)
+		self.press(row["decline"])
+		self.assertEqual(self.state.sent, ["space"])
+		self.assertEqual(self.messages, ["Decline"])
+		self.assertEqual(row["answer"].focusRequests, 0)
 
 	def _windowManager(self, activate):
 		"""Put a function in the place of the one that asks the window manager for a window."""
@@ -766,12 +765,12 @@ class TelegramLinuxTests(unittest.TestCase):
 			return True
 
 		self._windowManager(activate)
-		self.module.toggleCallMicrophone()
+		self.module.endCall()
 		self.assertTrue(self.module.silencesFocus(window, entered=True))
-		self.press(row["mute"])
+		self.press(row["decline"])
 		self.assertEqual(self.state.sent, ["space"])
 		self.assertEqual([id(target) for target in windows], [id(window), id(self.main.window)])
-		self.assertEqual(self.messages, ["Mute"])
+		self.assertEqual(self.messages, ["Decline"])
 		self.assertFalse(self.module.silencesFocus(self.main.message))
 
 	def test_opens_the_main_menu_from_the_call_window(self):
@@ -799,11 +798,12 @@ class TelegramLinuxTests(unittest.TestCase):
 			return True
 
 		self._windowManager(activate)
-		self.module.toggleCallMicrophone()
-		row["mute"].atspiStates |= {"focused"}
+		self.module.endCall()
+		row["decline"].atspiStates |= {"focused"}
 		while not self.state.sent:
 			function, args = self.state.calls.pop(0)
 			function(*args)
+		row["decline"].atspiStates -= {"focused"}
 		self.module.endCall()
 		# The first command is due to return while the keys of the second are held.
 		self.state.keysDown.add(_VK_MENU)

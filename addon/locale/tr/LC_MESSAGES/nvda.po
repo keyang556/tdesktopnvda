@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/tr/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "Sohbet listesi bulunamadı"
 
 msgid "Chat list is empty"
 msgstr "Sohbet listesi boş"
-
-msgid "Answer the incoming call"
-msgstr "Aramayı Cevapla"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "Mikrofonu\" \"Aç/kapat düğmesine tıklayın"
-
-msgid "Turn the camera on or off during a call"
-msgstr "\"Kamerayı etkinleştir / devre dışı bırak\" düğmesine basın"
 
 msgid "Read the original message of the current reply"
 msgstr "Yanıtlanan mesajı  oku"
@@ -92,3 +85,108 @@ msgstr "Sohbet adından sonra"
 
 msgid "Do not speak chat type"
 msgstr "Sohbet türünü seslendirme"
+
+msgid "Main menu"
+msgstr "Ana menü"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Record voice message"
+msgstr "Sesli Mesaj Kaydet"
+
+msgid "Main menu is not available"
+msgstr "Gezinti menüsü mevcut değil"
+
+msgid "Downloading"
+msgstr "İndiriliyor"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "Mevcut sohbette yeni mesajların otomatik olarak okunmasını etkinleştir"
+
+msgid "Open main menu"
+msgstr "Gezinti menüsünü aç"
+
+msgid "contacts"
+msgstr "Kişiler"
+
+msgid "non-contacts"
+msgstr "Kişilerde Olmayan"
+
+msgid "groups"
+msgstr "Gruplar"
+
+msgid "channels"
+msgstr "Kanallar"
+
+msgid "bots"
+msgstr "Botlar"
+
+msgid "read chats"
+msgstr "Okunan"
+
+msgid "muted chats"
+msgstr "Sessiz"
+
+msgid "archived chats"
+msgstr "Arşivlenmiş"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "Vekil sunucu bağlantısı geçersiz"
+
+msgid "Telegram could not check for updates"
+msgstr "Güncelleme denetimi başarısız oldu"
+
+msgid "C&ontinue"
+msgstr "Devam Et"
+
+msgid "Use the proxy settings of the system"
+msgstr "Sistemin vekil sunucu ayarlarını kullan"
+
+msgid "Proxies..."
+msgstr "Vekil sunucu ayarları..."
+
+msgid "Chat folders..."
+msgstr "Klasörler..."
+
+msgid "Check for updates of Telegram"
+msgstr "Güncellemeleri kontrol et"
+
+msgid "Connecting"
+msgstr "Bağlanıyor"
+
+msgid "not tested"
+msgstr "test edilmedi"
+
+msgid "unavailable"
+msgstr "müsait değil"
+
+msgid "available, {time} ms"
+msgstr "kullanılabilir (ping: {time} ms)"
+
+msgid "Add a proxy..."
+msgstr "VEKİL SUNUCU EKLE..."
+
+msgid "Proxies"
+msgstr "Vekil sunucu ayarları"
+
+msgid "This proxy is already saved"
+msgstr "Bu vekil sunucu zaten listede yer almaktadır"
+
+msgid "default"
+msgstr "Varsayılan"
+
+msgid "Apply a theme"
+msgstr "Bu temayı uygula"
+
+msgid "Telegram is up to date"
+msgstr "En son sürüm yüklü"
+
+msgid "Chat folders"
+msgstr "Klasörler"
+
+msgid "Rename..."
+msgstr "Yeniden adlandır..."
+
+msgid "Choose an icon"
+msgstr "Bir simge seçin"

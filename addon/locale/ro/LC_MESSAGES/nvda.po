@@ -1,5 +1,7 @@
 # Translations by the UnigramPlus translators, taken from UnigramPlus:
 # https://github.com/Kostya-Gladkiy/UnigramPlus
+# Telegram's own terms are taken from its language file:
+# https://translations.telegram.org/ro/tdesktop/
 msgid ""
 msgstr ""
 "Project-Id-Version: telegramDesktop\n"
@@ -17,15 +19,6 @@ msgstr "Lista chat-urilor negăsită"
 
 msgid "Chat list is empty"
 msgstr "Lista chat-urilor este goală"
-
-msgid "Answer the incoming call"
-msgstr "Răspunde la apel"
-
-msgid "Mute or unmute the microphone during a call"
-msgstr "Apasă butonul \"Mute/unmute microfon\""
-
-msgid "Turn the camera on or off during a call"
-msgstr "Apasă butonul de comutare a camerei"
 
 msgid "Read the original message of the current reply"
 msgstr "Anunță mesajul original, cel la care s-a răspuns"
@@ -92,3 +85,108 @@ msgstr "Numele după"
 
 msgid "Do not speak chat type"
 msgstr "Nu enunța tipul chat-ului"
+
+msgid "Main menu"
+msgstr "Meniu principal"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Record voice message"
+msgstr "Înregistrare mesaj vocal"
+
+msgid "Main menu is not available"
+msgstr "Meniu de navigare indisponibil"
+
+msgid "Downloading"
+msgstr "Se descarcă"
+
+msgid "Read new messages in the open chat as they arrive"
+msgstr "Activează citirea automată a mesajelor într-un chat"
+
+msgid "Open main menu"
+msgstr "Deschide meniul de navigare"
+
+msgid "contacts"
+msgstr "Contacte"
+
+msgid "non-contacts"
+msgstr "Necunoscuți"
+
+msgid "groups"
+msgstr "Grupuri"
+
+msgid "channels"
+msgstr "Canale"
+
+msgid "bots"
+msgstr "Roboți"
+
+msgid "read chats"
+msgstr "Citite"
+
+msgid "muted chats"
+msgstr "Sunet oprit"
+
+msgid "archived chats"
+msgstr "Arhivate"
+
+msgid "This is not a proxy link that Telegram can use"
+msgstr "Linkul proxy e invalid"
+
+msgid "Telegram could not check for updates"
+msgstr "Căutarea actualizărilor a eșuat"
+
+msgid "C&ontinue"
+msgstr "Continuă"
+
+msgid "Use the proxy settings of the system"
+msgstr "Folosește setările proxy de sistem"
+
+msgid "Proxies..."
+msgstr "Setări proxy..."
+
+msgid "Chat folders..."
+msgstr "Dosare conversații..."
+
+msgid "Check for updates of Telegram"
+msgstr "Caută actualizări"
+
+msgid "Connecting"
+msgstr "Se conectează"
+
+msgid "not tested"
+msgstr "netestat"
+
+msgid "unavailable"
+msgstr "indisponibil"
+
+msgid "available, {time} ms"
+msgstr "disponibil (ping: {time} ms)"
+
+msgid "Add a proxy..."
+msgstr "Adaugă proxy..."
+
+msgid "Proxies"
+msgstr "Setări proxy"
+
+msgid "This proxy is already saved"
+msgstr "Acest proxy există deja în listă"
+
+msgid "default"
+msgstr "Prestabilită"
+
+msgid "Apply a theme"
+msgstr "Aplică această temă"
+
+msgid "Telegram is up to date"
+msgstr "Este instalată ultima versiune"
+
+msgid "Chat folders"
+msgstr "Dosare conversații"
+
+msgid "Rename..."
+msgstr "Redenumește..."
+
+msgid "Choose an icon"
+msgstr "Alege o iconiță"

@@ -39,6 +39,14 @@ _PLAIN_COMMANDS = {
 	"changePlaybackSpeed": "kb:alt+s",
 	"closePlayer": "kb:alt+e",
 }
+# The commands that go through Telegram's command line interface, with its function for each.
+_CLI_COMMANDS = {
+	"showCliMenu": "showMenu",
+	"toggleNotifications": "toggleNotifications",
+	"reportConnection": "reportConnection",
+	"toggleProxy": "toggleProxy",
+	"useNextProxy": "useNextProxy",
+}
 _CHECK_BOX_SETTINGS = (
 	"sayYou",
 	"omitSeen",
@@ -120,6 +128,7 @@ class _FakeObject:
 			appName=appName,
 			productName=productName,
 			appPath=appPath,
+			processID=42,
 		)
 		self.name = ""
 
@@ -146,10 +155,9 @@ def _loadGlobalPluginModule():
 	telegramModule.calls = []
 	telegramModule.focusChatList = lambda: telegramModule.calls.append("focus")
 	telegramModule.openMainMenu = lambda: telegramModule.calls.append("menu")
-	telegramModule.answerCall = lambda: telegramModule.calls.append("answer")
 	telegramModule.endCall = lambda: telegramModule.calls.append("end")
-	telegramModule.toggleCallMicrophone = lambda: telegramModule.calls.append("microphone")
-	telegramModule.toggleCallCamera = lambda: telegramModule.calls.append("camera")
+	telegramModule.version = "7.6.0.0"
+	telegramModule._telegramVersion = lambda: telegramModule.version
 	# Returns whether focus was on a message; otherwise Ctrl+Enter goes back to Telegram.
 	telegramModule.focusIsOnMessage = True
 	telegramModule.showMessageLinks = lambda: (
@@ -190,8 +198,19 @@ def _loadGlobalPluginModule():
 		telegramModule.replyQuoteApplies,
 	)[1]
 
+	cliModule = types.ModuleType("qualifiedTelegramCli")
+	cliModule.calls = []
+	cliModule.stop = lambda: cliModule.calls.append("stop")
+	cliModule.Telegram = lambda path, processID, version: (path, processID, version)
+	cliModule.isSupported = lambda version: version.startswith("7.6")
+	for name in _CLI_COMMANDS.values():
+		setattr(cliModule, name, lambda telegram, name=name: cliModule.calls.append((name, telegram)))
+
 	codeAddon = types.SimpleNamespace(
-		loadModule=lambda name: telegramModule,
+		loadModule={
+			"appModules.telegram": telegramModule,
+			"globalPlugins._telegramCli": cliModule,
+		}.__getitem__,
 		manifest={"summary": ADDON_SUMMARY, "version": "0.1.5"},
 	)
 	addonHandler = types.ModuleType("addonHandler")
@@ -204,6 +223,13 @@ def _loadGlobalPluginModule():
 
 	globalPluginHandler = types.ModuleType("globalPluginHandler")
 	globalPluginHandler.GlobalPlugin = _FakeGlobalPlugin
+
+	globalVars = types.ModuleType("globalVars")
+	globalVars.appArgs = types.SimpleNamespace(secure=False)
+
+	ui = types.ModuleType("ui")
+	ui.messages = []
+	ui.message = ui.messages.append
 
 	logHandler = types.ModuleType("logHandler")
 	logHandler.log = types.SimpleNamespace(debugWarning=lambda *args, **kwargs: None)
@@ -257,12 +283,14 @@ def _loadGlobalPluginModule():
 		"api": api,
 		"config": config,
 		"globalPluginHandler": globalPluginHandler,
+		"globalVars": globalVars,
 		"gui": gui,
 		"gui.guiHelper": guiHelper,
 		"gui.settingsDialogs": settingsDialogs,
 		"importlib": importlibStub,
 		"logHandler": logHandler,
 		"scriptHandler": scriptHandler,
+		"ui": ui,
 		"wx": wx,
 	}
 	previous = {name: sys.modules.get(name) for name in stubs}
@@ -278,6 +306,9 @@ def _loadGlobalPluginModule():
 		module._testConfig = config
 		module._testSettingsDialog = settingsDialogs.NVDASettingsDialog
 		module._testTelegramModule = telegramModule
+		module._testCliModule = cliModule
+		module._testGlobalVars = globalVars
+		module._testUi = ui
 		return module
 	finally:
 		for name, value in previous.items():
@@ -295,13 +326,12 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 	def test_default_gestures_are_declared_so_nvda_can_reassign_them(self):
 		self.assertEqual(self.module.GlobalPlugin.script_focusChatList.gestures, ["kb:alt+1"])
 		self.assertEqual(self.module.GlobalPlugin.script_openMainMenu.gestures, ["kb:alt+m"])
-		self.assertEqual(self.module.GlobalPlugin.script_answerCall.gestures, ["kb:alt+y"])
 		self.assertEqual(self.module.GlobalPlugin.script_endCall.gestures, ["kb:alt+n"])
-		self.assertEqual(
-			self.module.GlobalPlugin.script_toggleCallMicrophone.gestures,
-			["kb:alt+a"],
-		)
-		self.assertEqual(self.module.GlobalPlugin.script_toggleCallCamera.gestures, ["kb:alt+v"])
+		self.assertEqual(self.module.GlobalPlugin.script_showCliMenu.gestures, ["kb:NVDA+alt+c"])
+
+	def test_leaves_the_call_shortcuts_of_telegram_to_telegram(self):
+		for name in ("answerCall", "toggleCallMicrophone", "toggleCallCamera"):
+			self.assertFalse(hasattr(self.module.GlobalPlugin, f"script_{name}"))
 
 	def test_recognises_telegram_on_linux(self):
 		for appName, appPath, expected in (
@@ -341,8 +371,8 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		)
 		self.assertEqual(self.module.GlobalPlugin.script_openMainMenu.__doc__, "Open main menu")
 		self.assertEqual(
-			self.module.GlobalPlugin.script_answerCall.__doc__,
-			"Answer the incoming call",
+			self.module.GlobalPlugin.script_endCall.__doc__,
+			"Decline the incoming call, or end the call in progress",
 		)
 		self.assertTrue(all(descriptions))
 
@@ -469,6 +499,10 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 		plugin.terminate()
 		self.assertIsNone(telegram.watching)
 
+	def test_commands_on_their_way_end_with_the_plugin(self):
+		self.module.GlobalPlugin().terminate()
+		self.assertEqual(self.module._testCliModule.calls, ["stop"])
+
 	def _fillSettings(self):
 		section = self.module._testConfig.conf["telegramDesktop"]
 		section.update(replyReading="unigram", senderNames="all", chatTypePosition="beforeName")
@@ -593,27 +627,51 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 
 		plugin.script_focusChatList(_FakeGesture())
 		plugin.script_openMainMenu(_FakeGesture())
-		plugin.script_answerCall(_FakeGesture())
 		plugin.script_endCall(_FakeGesture())
-		plugin.script_toggleCallMicrophone(_FakeGesture())
-		plugin.script_toggleCallCamera(_FakeGesture())
 
 		self.assertEqual(
 			self.module._testTelegramModule.calls,
-			["focus", "menu", "answer", "end", "microphone", "camera"],
+			["focus", "menu", "end"],
 		)
+
+	def test_cli_commands_go_to_the_telegram_in_front(self):
+		plugin = self.module.GlobalPlugin()
+		telegram = (r"C:\Program Files\Telegram Desktop\Telegram.exe", 42, "7.6.0.0")
+		for name, function in _CLI_COMMANDS.items():
+			with self.subTest(name=name):
+				getattr(plugin, f"script_{name}")(_FakeGesture())
+				self.assertEqual(self.module._testCliModule.calls.pop(), (function, telegram))
+
+	def test_cli_commands_pass_through_outside_telegram(self):
+		self.module._testApi.foregroundObject = _FakeObject("notepad")
+		plugin = self.module.GlobalPlugin()
+		for name in _CLI_COMMANDS:
+			gesture = _FakeGesture()
+			getattr(plugin, f"script_{name}")(gesture)
+			self.assertEqual(gesture.sent, 1)
+		self.assertEqual(self.module._testCliModule.calls, [])
+
+	def test_cli_commands_never_start_an_earlier_telegram(self):
+		plugin = self.module.GlobalPlugin()
+		for version in ("7.5.4.0", ""):
+			self.module._testTelegramModule.version = version
+			plugin.script_showCliMenu(_FakeGesture())
+		self.assertEqual(self.module._testCliModule.calls, [])
+		self.assertEqual(self.module._testUi.messages, ["This needs Telegram Desktop 7.6 or later"] * 2)
+
+	def test_cli_commands_do_nothing_in_secure_mode(self):
+		self.module._testGlobalVars.appArgs.secure = True
+		self.module.GlobalPlugin().script_showCliMenu(_FakeGesture())
+		self.assertEqual(self.module._testCliModule.calls, [])
 
 	def test_commands_pass_through_outside_telegram(self):
 		self.module._testApi.foregroundObject = _FakeObject("notepad")
 		plugin = self.module.GlobalPlugin()
-		gestures = [_FakeGesture() for _index in range(6)]
+		gestures = [_FakeGesture() for _index in range(3)]
 
 		plugin.script_focusChatList(gestures[0])
 		plugin.script_openMainMenu(gestures[1])
-		plugin.script_answerCall(gestures[2])
-		plugin.script_endCall(gestures[3])
-		plugin.script_toggleCallMicrophone(gestures[4])
-		plugin.script_toggleCallCamera(gestures[5])
+		plugin.script_endCall(gestures[2])
 
 		self.assertEqual(self.module._testTelegramModule.calls, [])
 		self.assertEqual([gesture.sent for gesture in gestures], [1] * len(gestures))
@@ -624,14 +682,11 @@ class TelegramGlobalPluginTests(unittest.TestCase):
 			appPath=r"C:\Program Files\WindowsApps\38833FF26BA1D.UnigramPreview\Unigram.exe",
 		)
 		plugin = self.module.GlobalPlugin()
-		gestures = [_FakeGesture() for _index in range(6)]
+		gestures = [_FakeGesture() for _index in range(3)]
 
 		plugin.script_focusChatList(gestures[0])
 		plugin.script_openMainMenu(gestures[1])
-		plugin.script_answerCall(gestures[2])
-		plugin.script_endCall(gestures[3])
-		plugin.script_toggleCallMicrophone(gestures[4])
-		plugin.script_toggleCallCamera(gestures[5])
+		plugin.script_endCall(gestures[2])
 
 		self.assertFalse(self.module._telegramIsInForeground())
 		self.assertEqual(self.module._testTelegramModule.calls, [])
